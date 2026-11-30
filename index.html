@@ -475,6 +475,12 @@ function streak(days) {
 function activeDays(days) { return Object.values(days || {}).filter((v) => v > 0).length; }
 function addXP(n) { const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; }
 // журнал по дням для испытаний: w — новые слова, r — повторения, u — разделы, s — истории
+// очки за повторение одного слова — не чаще раза в день (чтобы нельзя было накручивать по кругу)
+function reviewXP(id) {
+  S.rv = S.rv || {}; const today = dayKey();
+  if (S.rv[id] === today) return 0;
+  S.rv[id] = today; addXP(3); bump("r"); return 3;
+}
 function bump(f, n = 1) { const k = dayKey(); S.log = S.log || {}; const d = (S.log[k] = S.log[k] || {}); d[f] = (d[f] || 0) + n; }
 
 /* ================== синхронизация (Supabase) ================== */
@@ -942,9 +948,13 @@ function renderCards() {
       <div class="row"><div class="round-ic">${ic("repeat")}</div><div class="grow"><b>Повторение на сегодня</b><div class="small muted">${due.length ? `${due.length} ${plural(due.length, "карточка ждёт", "карточки ждут", "карточек ждут")} тебя` : "На сегодня всё повторено"}</div></div></div>
       <button class="btn" data-act="flash-due" style="margin-top:12px" ${due.length ? "" : "disabled"}>Повторять</button>
     </div>
+    <div class="card" style="margin-top:10px">
+      <div class="row"><div class="round-ic">${ic("book")}</div><div class="grow"><b>Мои слова</b><div class="small muted">${learnedCount() ? `${learnedCount()} ${plural(learnedCount(), "выученное слово", "выученных слова", "выученных слов")} — гоняй сколько хочешь` : "Здесь появятся слова, которые ты выучишь"}</div></div></div>
+      <button class="btn ghost" data-act="flash-mine" style="margin-top:12px" ${learnedCount() ? "" : "disabled"}>Тренировать</button>
+    </div>
     <h2>Учить новые слова карточками</h2>
     ${blocks}
-    <div class="card small muted" style="margin-top:12px">Слово, которое ты помнишь, вернётся через 1 → 3 → 7 → 14 → 30 → 60 дней. Если забыл — покажем снова сегодня. Так слова уходят в долгую память.</div>`;
+    <div class="card small muted" style="margin-top:12px">Слово, которое ты помнишь, вернётся через 1 → 3 → 7 → 14 → 30 → 60 дней. Если забыл — покажем снова сегодня. Так слова уходят в долгую память.<br><br>Очки: новое слово +10 после проверки, повторение +3 — за каждое слово раз в день. «Не помню» и карточки, вернувшиеся после ошибки, очков не дают.</div>`;
 }
 function startFlash(ids, title) {
   if (!ids.length) return toast("Здесь пока нечего повторять");
@@ -958,11 +968,11 @@ function renderFlash() {
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="quit-flash">✕</button><div class="progress"><i style="width:${(f.i / f.deck.length) * 100}%"></i></div><span class="small muted">${f.i + 1}/${f.deck.length}</span></div>
     <div class="flash" id="flash">
-${!f.flipped ? `      <div class="face front card">
+${!f.flipped || f.check ? `      <div class="face front card">
         <div class="lbl" style="margin:0 0 14px">Вспомни перевод</div>
         <div class="big">${esc(w.kz)}</div>
         ${!S.learned[id] ? `<span class="pill" style="margin-top:14px">новое</span>` : ""}
-        <div class="small muted" style="margin-top:26px">Нажми, чтобы перевернуть</div>
+        ${f.check ? "" : `<div class="small muted" style="margin-top:26px">Нажми, чтобы перевернуть</div>`}
       </div>` : `
       <div class="face rear card">
         <div class="row"><div class="grow"><div style="font-size:24px;font-weight:800">${esc(w.kz)}</div><div class="tr2">${esc(w.tr)}</div></div>${sayBtn(w)}</div>
@@ -972,27 +982,36 @@ ${!f.flipped ? `      <div class="face front card">
         ${w.ex.length ? `<div class="lbl">Как используют</div>${exHtml(w)}` : ""}
       </div>`}
     </div>
-    ${f.flipped ? `<div class="grade"><button class="btn bad" data-grade="0">Не помню</button><button class="btn good" data-grade="1">Помню</button></div>` : `<button class="btn ghost" data-act="flip">Показать ответ</button>`}`;
+    ${f.check ? `<div class="card" style="padding:14px"><b>Проверим: что значит «${esc(w.kz)}»?</b><div class="small muted" style="margin-top:2px">Новое слово засчитается, если выберешь верно</div>${f.check.opts.map((o, i) => `<button class="opt" style="margin:10px 0 0" data-fcheck="${i}">${esc(o.ru)}</button>`).join("")}</div>`
+      : f.flipped ? `<div class="grade"><button class="btn bad" data-grade="0">Не помню</button><button class="btn good" data-grade="1">Помню</button></div>` : `<button class="btn ghost" data-act="flip">Показать ответ</button>`}`;
   const card = document.getElementById("flash");
-  card.addEventListener("click", (e) => { if (e.target.closest("[data-say]")) return; route.flipped = !route.flipped; renderFlash(); });
+  card.addEventListener("click", (e) => { if (e.target.closest("[data-say]") || route.check) return; route.flipped = !route.flipped; renderFlash(); });
 }
 function gradeFlash(ok) {
   const f = route, id = f.deck[f.i];
   f.failed = f.failed || {};
+  if (ok && !S.learned[id] && !f.failed[id]) {
+    // новое слово: «помню» проверяем — выбери перевод из трёх
+    const pool = shuffle(ALL.filter((w) => w.id !== id && w.ru !== BY_ID[id].ru)).slice(0, 2);
+    f.check = { id, opts: shuffle([BY_ID[id], ...pool]).map((w) => ({ ru: w.ru, ok: w.id === id })) };
+    return renderFlash();
+  }
+  flashResult(ok);
+}
+function flashResult(ok) {
+  const f = route, id = f.deck[f.i];
   if (ok) {
     f.good++;
-    if (f.failed[id]) { /* в этой сессии уже было «не помню»: без очков, слово не засчитываем */ }
+    if (f.failed[id]) { /* карточка вернулась после ошибки: без очков */ }
     else if (!S.learned[id]) { S.learned[id] = 1; srsGrade(id, true); addXP(10); bump("w"); f.xp += 10; f.newly++; }
-    else if (!f.seen[id]) { srsGrade(id, true); addXP(3); f.xp += 3; }
+    else { srsGrade(id, true); f.xp += reviewXP(id); }
   } else {
     f.again++;
     if (!f.failed[id] && S.learned[id]) srsGrade(id, false);
     f.failed[id] = 1;
-    if (!f.seen[id]) { addXP(1); f.xp += 1; }
-    f.deck.push(id); // покажем ещё раз в конце
+    f.deck.push(id); // покажем ещё раз в конце, уже без очков
   }
-  if (!f.seen[id]) bump("r");
-  f.seen[id] = 1;
+  f.seen[id] = 1; f.check = null;
   save();
   f.i++; f.flipped = false; renderFlash(); window.scrollTo(0, 0);
 }
@@ -1046,7 +1065,7 @@ function answer(id) {
     // очки и «выучено» — только за верный ответ с первой попытки
     if (q.firstTry[cur.w.id]) {
       if (!S.learned[cur.w.id]) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); bump("w"); q.xp += 10; q.newly++; }
-      else { addXP(3); bump("r"); q.xp += 3; }
+      else q.xp += reviewXP(cur.w.id);
       save();
     }
     if (kkVoice) speak(cur.w.kz);
@@ -1064,7 +1083,7 @@ function finishQuiz() {
   const u = q.unit && window.UNITS.find((x) => x.id === q.unit);
   // бонус за раздел — один раз, когда раздел впервые выучен целиком
   if (!q.review && u && !q.unitWasDone && unitDone(u) === u.items.length) { bonus = 20 + (q.mistakes === 0 ? 10 : 0); addXP(bonus); bump("u"); q.xp += bonus; q.unitBonus = bonus; save(); }
-  else if (q.review && q.mistakes === 0) { bonus = 10; addXP(bonus); q.xp += bonus; save(); }
+  else if (q.review && q.mistakes === 0 && (S.rv = S.rv || {})._bonus !== dayKey()) { S.rv._bonus = dayKey(); bonus = 10; addXP(bonus); q.xp += bonus; save(); } // бонус за повторение без ошибок — раз в день
   push();
   route = { name: "result", q }; render();
 }
@@ -1234,6 +1253,7 @@ document.addEventListener("click", async (e) => {
   if (d.claim) { if (!S.claimed[d.claim]) { S.claimed[d.claim] = 1; addXP(+d.reward); save(); push(); toast(`Испытание выполнено! +${d.reward}`); } return render(); }
   if (d.tab2) { if (d.tab2 === "rank") { tab = "me"; ptab = "rank"; pull().then(() => !route && render()); } else tab = d.tab2; route = null; render(); return window.scrollTo(0, 0); }
   if (d.grade) return gradeFlash(d.grade === "1");
+  if (d.fcheck !== undefined && route && route.check) { const o = route.check.opts[+d.fcheck]; if (!o.ok) toast("Не угадал(а) — слово вернётся в конце"); return flashResult(o.ok); }
   if (d.story) return go({ name: "story", id: d.story, active: 0 });
   if (d.dialog) return startDialog(d.dialog);
   if (d.dopt) return dialogPick(+d.dopt, t);
@@ -1281,6 +1301,7 @@ document.addEventListener("click", async (e) => {
       return startQuiz(shuffle(learned).slice(0, 10), { review: true });
     }
     case "flash-due": return startFlash(shuffle(dueIds()).slice(0, 30), "Повторение");
+    case "flash-mine": return startFlash(shuffle(ALL.filter((w) => S.learned[w.id]).map((w) => w.id)).slice(0, 20), "Мои слова");
     case "flip": route.flipped = true; return renderFlash();
     case "quit-flash": route = null; push(); return render();
     case "admin": await pull(); return go({ name: "admin" });
