@@ -57,16 +57,15 @@ h2{font-size:18px;margin:22px 0 10px}
 .pod .tr{opacity:.85;font-size:14px}
 .pod .ru{margin-top:6px}
 .unit{display:flex;align-items:center;gap:14px;padding:14px;margin-bottom:10px;width:100%;text-align:left}
-.unit .ic{font-size:28px;width:48px;height:48px;border-radius:14px;background:var(--brand-soft);display:grid;place-items:center;flex:none}
+.unit .ic{font-size:15px;font-weight:800;color:var(--brand);width:48px;height:48px;border-radius:14px;background:var(--brand-soft);display:grid;place-items:center;flex:none}
 .bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--ok);border-radius:6px}
 .badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok)}
 .nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .nav[hidden]{display:none}
 .nav button{flex:1;max-width:186px;padding:9px 0 10px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
-.nav button .e{font-size:22px;filter:grayscale(1);opacity:.7}
+.nav button .e{width:24px;height:24px}
 .nav button.on{color:var(--brand);font-weight:700}
-.nav button.on .e{filter:none;opacity:1}
 .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .back{font-size:22px;width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .word{padding:14px 16px;margin-bottom:10px}
@@ -74,7 +73,7 @@ h2{font-size:18px;margin:22px 0 10px}
 .word .tr{color:var(--brand);font-weight:600;font-size:15px;margin-top:2px}
 .word .ru{margin-top:4px}
 .word .note{margin-top:6px;font-size:13px;color:var(--muted)}
-.say{font-size:18px;width:36px;height:36px;border-radius:10px;background:var(--brand-soft);flex:none}
+.say{font-size:18px;color:var(--brand);display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--brand-soft);flex:none}
 .done{color:var(--ok);font-size:16px}
 .sticky{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 78px);padding-top:10px}
 .rule{padding:12px 14px;margin-bottom:8px}
@@ -95,8 +94,13 @@ h2{font-size:18px;margin:22px 0 10px}
 .tabs button.on{background:var(--brand);color:var(--brand-ink);font-weight:700}
 .player{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px}
 .player.me{border-color:var(--brand);border-width:2px}
-.place{width:32px;text-align:center;font-weight:800;font-size:18px;flex:none}
-.ava{font-size:26px;width:44px;height:44px;border-radius:50%;background:var(--brand-soft);display:grid;place-items:center;flex:none}
+.ava{width:44px;height:44px;border-radius:50%;background:var(--brand);color:#fff;font-weight:800;font-size:19px;display:grid;place-items:center;flex:none;text-transform:uppercase}
+.ic-svg{width:1em;height:1em;vertical-align:-.15em;flex:none}
+.place{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:800;flex:none;color:var(--muted)}
+.place.p1{background:#E8B400;color:#fff}.place.p2{background:#9AA7AE;color:#fff}.place.p3{background:#C98A55;color:#fff}
+.logo{font-size:44px;font-weight:900;letter-spacing:-.02em;color:var(--brand);text-align:center;margin:28px 0 0}
+.badge-ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:24px auto 8px;background:var(--gold-soft);color:var(--gold);font-size:34px}
+.round-ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-size:22px;flex:none}
 .pname{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .val{font-weight:800;font-size:18px;text-align:right}
 .val small{display:block;font-weight:500;font-size:11px;color:var(--muted)}
@@ -108,8 +112,9 @@ h2{font-size:18px;margin:22px 0 10px}
 .hof:last-child{border:0}
 .ach{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ach div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12px}
-.ach div b{display:block;font-size:26px;line-height:1.3}
-.ach div.off{opacity:.35;filter:grayscale(1)}
+.ach div b{display:block;font-size:24px;line-height:1.3;color:var(--gold)}
+.ach div.off{opacity:.4}
+.ach div.off b{color:var(--muted)}
 .emojis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0 16px}
 .emojis button{font-size:28px;aspect-ratio:1;border-radius:14px;background:var(--card);border:2px solid var(--line)}
 .emojis button.on{border-color:var(--brand);background:var(--brand-soft)}
@@ -127,9 +132,9 @@ h2{font-size:18px;margin:22px 0 10px}
 /* роадмап */
 .blk{margin-bottom:18px}
 .blkhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
-.blknum{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--brand-soft);flex:none;border:3px solid transparent}
+.blknum{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;color:var(--brand);background:var(--brand-soft);flex:none;border:3px solid transparent}
 .blk.cur .blknum{border-color:var(--brand)}
-.blk.done .blknum{background:var(--ok-soft);border-color:var(--ok)}
+.blk.done .blknum{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
 .blkhead small{display:block;color:var(--muted);font-size:13px;line-height:1.3}
 .steps{position:relative;margin-left:22px;padding-left:22px;border-left:3px dashed var(--line)}
 .blk.done .steps{border-left-style:solid;border-left-color:var(--ok)}
@@ -138,7 +143,7 @@ h2{font-size:18px;margin:22px 0 10px}
 .step.ok::before{background:var(--ok);border-color:var(--ok)}
 .step.cur{border:2px solid var(--brand)}
 .step.cur::before{background:var(--brand);border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
-.step .ic{font-size:24px;width:40px;height:40px;border-radius:12px;background:var(--brand-soft);display:grid;place-items:center;flex:none}
+.step .ic{font-size:14px;font-weight:800;color:var(--brand);width:40px;height:40px;border-radius:12px;background:var(--brand-soft);display:grid;place-items:center;flex:none}
 .here{font-size:11px;font-weight:800;color:var(--brand);text-transform:uppercase;letter-spacing:.05em}
 .sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:6px 0 14px}
 .sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -162,10 +167,10 @@ h2{font-size:18px;margin:22px 0 10px}
 <body>
 <div id="app"></div>
 <nav class="nav" id="nav" hidden>
-  <button data-tab="learn"><span class="e">🗺️</span>Путь</button>
-  <button data-tab="cards"><span class="e">📇</span>Карточки</button>
-  <button data-tab="rank"><span class="e">🏆</span>Рейтинг</button>
-  <button data-tab="me"><span class="e">👤</span>Профиль</button>
+  <button data-tab="learn"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>Путь</button>
+  <button data-tab="cards"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>Карточки</button>
+  <button data-tab="rank"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Рейтинг</button>
+  <button data-tab="me"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
 </nav>
 
 <script src="config.js"></script>
@@ -186,6 +191,28 @@ const fmtDay = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 const weekLabel = (wk) => { const s = parseDay(wk), e = addDays(s, 6); return s.getMonth() === e.getMonth() ? `${s.getDate()}–${e.getDate()} ${MONTHS[e.getMonth()]}` : `${fmtDay(s)} – ${fmtDay(e)}`; };
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const plural = (n, one, few, many) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? few : many; };
+const ICONS = {
+  route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  cards: '<rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  flame: '<path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2-1-4-2-5-1 4-4 6-4 11 0 4 3 7 7 7z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  book: '<path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM20 19v2H6"/>',
+  flag: '<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>',
+  volume: '<path d="M4 9v6h4l5 4V5L8 9H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
+};
+const ic = (n) => `<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+const AVA_COLORS = ["#0A8FB0", "#E07A2E", "#7A5AF8", "#1E9E5A", "#D2453A", "#B8860B", "#3B6FD4", "#B6487A"];
+function ava(p, style = "") {
+  let h = 0; for (const ch of String(p.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const letter = (String(p.name || "?").trim()[0] || "?");
+  return `<div class="ava" style="background:${AVA_COLORS[h % AVA_COLORS.length]};${style}">${esc(letter)}</div>`;
+}
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
 
 /* ================== слова ================== */
@@ -237,12 +264,12 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji, data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "🙂", learned, days: obj(d.days), srs: obj(d.srs), updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
@@ -269,7 +296,7 @@ function accountDeleted() {
   clearTimeout(pushTimer);
   S = null; route = null; tab = "learn";
   try { localStorage.removeItem(LS); } catch {}
-  ob = { name: "", emoji: "🦅", picking: false };
+  ob = { name: "", picking: false };
   toast("Твой профиль удалён администратором. Можно создать новый.");
   render();
 }
@@ -307,12 +334,11 @@ function hallOfFame(list) {
 function cupsOf(id, hof) { const c = { gold: 0, silver: 0, bronze: 0 }; hof.forEach((w) => { const i = w.rank.findIndex((x) => x.p.id === id); if (i === 0) c.gold++; else if (i === 1) c.silver++; else if (i === 2) c.bronze++; }); return c; }
 function achievements(p, cups) {
   const n = learnedCount(p), xp = totalXP(p.days), st = Math.max(streak(p.days), bestStreak(p.days));
-  const letters = window.UNITS[0].items.every((w) => p.learned[w.id]);
   return [
-    ["👋", "Первое слово", n >= 1], ["🔤", "Все буквы", letters], ["📗", "10 слов", n >= 10],
-    ["📘", "50 слов", n >= 50], ["📕", "100 слов", n >= 100], ["🎓", `Все ${TOTAL}`, n >= TOTAL],
-    ["🔥", "3 дня подряд", st >= 3], ["⚡", "7 дней подряд", st >= 7], ["🌋", "30 дней подряд", st >= 30],
-    ["⭐", "500 очков", xp >= 500], ["🌟", "2000 очков", xp >= 2000], ["🏆", "Чемпион недели", cups.gold >= 1],
+    ["book", "Первое слово", n >= 1], ["book", "10 слов", n >= 10], ["book", "50 слов", n >= 50],
+    ["book", "100 слов", n >= 100], ["book", `Все ${TOTAL} слов`, n >= TOTAL], ["flame", "3 дня подряд", st >= 3],
+    ["flame", "7 дней подряд", st >= 7], ["flame", "30 дней подряд", st >= 30], ["star", "500 очков", xp >= 500],
+    ["star", "2000 очков", xp >= 2000], ["trophy", "Чемпион недели", cups.gold >= 1], ["trophy", "3 кубка", cups.gold >= 3],
   ];
 }
 function bestStreak(days) {
@@ -326,7 +352,7 @@ let kkVoice = null;
 function findVoice() { if (!("speechSynthesis" in window)) return; kkVoice = speechSynthesis.getVoices().find((v) => /^kk/i.test(v.lang)) || null; }
 if ("speechSynthesis" in window) { findVoice(); speechSynthesis.onvoiceschanged = () => { findVoice(); if (route && route.name === "unit") render(); }; }
 function speak(text) { if (!kkVoice) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/\.\.\./g, "")); u.voice = kkVoice; u.lang = kkVoice.lang; u.rate = 0.85; speechSynthesis.speak(u); }
-const sayBtn = (w) => kkVoice ? `<button class="say" data-say="${esc(w.id)}" aria-label="Послушать">🔊</button>` : "";
+const sayBtn = (w) => kkVoice ? `<button class="say" data-say="${esc(w.id)}" aria-label="Послушать">${ic("volume")}</button>` : "";
 
 /* ================== навигация ================== */
 let route = null; // null = вкладка, иначе {name:'unit'|'quiz'|'result', ...}
@@ -344,24 +370,21 @@ function render() {
   if (tab === "learn") renderLearn(); else if (tab === "cards") renderCards(); else if (tab === "rank") renderRank(); else renderMe();
 }
 
-const EMOJIS = ["🦅", "🐎", "🐺", "🦊", "🐻", "🦉", "🐪", "🐱", "🐶", "🦁", "🐼", "🐯", "🌷", "🍎", "⭐", "🌙", "🏔️", "🌻"];
-let ob = { name: "", emoji: "🦅", picking: false };
+let ob = { name: "", picking: false };
 function renderOnboarding() {
   if (ob.picking) {
-    const list = players.length ? players.map((p) => `<button class="card player" data-pick="${esc(p.id)}"><div class="ava">${esc(p.emoji)}</div><div class="grow pname" style="text-align:left">${esc(p.name)}</div><div class="muted small">${learnedCount(p)} сл.</div></button>`).join("") : `<p class="muted center">${ONLINE ? "Пока никого нет — создай профиль." : "Рейтинг ещё не подключён."}</p>`;
+    const list = players.length ? players.map((p) => `<button class="card player" data-pick="${esc(p.id)}">${ava(p)}<div class="grow pname" style="text-align:left">${esc(p.name)}</div><div class="muted small">${learnedCount(p)} сл.</div></button>`).join("") : `<p class="muted center">${ONLINE ? "Пока никого нет — создай профиль." : "Рейтинг ещё не подключён."}</p>`;
     $app.innerHTML = `<div class="top"><button class="back" data-act="ob-back">←</button><h1>Кто ты?</h1></div><p class="muted">Выбери себя — прогресс вернётся на этот телефон.</p>${list}`;
     return;
   }
   $app.innerHTML = `
-    <div class="hero">🇰🇿</div>
-    <h1 class="center">Сәлем!</h1>
+    <div class="logo">Сөйле</div>
+    <h1 class="center" style="font-size:22px">Сәлем!</h1>
     <p class="center muted" style="margin:6px 0 22px">Разговорный казахский для всей семьи.<br>Учим слова — соревнуемся неделями.</p>
     <div class="card">
       <b>Как тебя зовут?</b>
       <input class="field" id="nm" maxlength="20" placeholder="Имя" value="${esc(ob.name)}" style="margin-top:10px" autocomplete="off">
-      <div style="margin-top:16px"><b>Выбери значок</b></div>
-      <div class="emojis">${EMOJIS.map((e) => `<button data-emo="${e}" class="${e === ob.emoji ? "on" : ""}">${e}</button>`).join("")}</div>
-      <button class="btn" data-act="ob-go">Поехали! · Кеттік!</button>
+      <button class="btn" data-act="ob-go" style="margin-top:14px">Поехали! · Кеттік!</button>
     </div>
     ${ONLINE ? `<p class="center"><button class="linkbtn" data-act="ob-pick">Я уже играл(а) на другом телефоне</button></p>` : ""}`;
   const nm = document.getElementById("nm"); nm.addEventListener("input", () => (ob.name = nm.value));
@@ -382,51 +405,50 @@ function srsGrade(id, ok) {
 /* ---------- главная: роадмап ---------- */
 function unitDone(u) { return u.items.filter((w) => S.learned[w.id]).length; }
 function renderLearn() {
-  const pod = ALL.filter((w) => w.unit !== "letters")[Math.floor(Date.now() / 864e5) % (TOTAL - window.UNITS[0].items.length)];
+  const pod = ALL[Math.floor(Date.now() / 864e5) % TOTAL];
   const n = learnedCount(), wk = weekXP(S.days), st = streak(S.days), due = dueIds().length;
   const list = allPlayers().map((p) => ({ p, xp: weekXP(p.days) })).sort((a, b) => b.xp - a.xp);
   const myPlace = list.findIndex((x) => x.p.id === S.id) + 1;
   const curUnit = window.UNITS.find((u) => unitDone(u) < u.items.length);
   const blocks = window.BLOCKS.map((b, i) => {
+    let ui = 0;
     const d = b.units.reduce((s, u) => s + unitDone(u), 0), t = b.units.reduce((s, u) => s + u.items.length, 0);
     const state = d === t ? "done" : curUnit && curUnit.block === b.id ? "cur" : "";
-    const steps = b.units.map((u) => { const ud = unitDone(u), ut = u.items.length, isCur = curUnit === u;
-      return `<button class="card step ${ud === ut ? "ok" : ""} ${isCur ? "cur" : ""}" data-unit="${u.id}"><div class="ic">${u.icon}</div><div class="grow">${isCur ? `<div class="here">Ты здесь</div>` : ""}<div class="row"><b class="grow">${esc(u.title)}</b>${ud === ut ? `<span class="badge">✓</span>` : `<span class="small muted">${ud}/${ut}</span>`}</div><div class="small muted">${esc(u.kz)}</div><div class="bar"><i style="width:${(ud / ut) * 100}%"></i></div></div></button>`; }).join("");
+    const steps = b.units.map((u) => { const ud = unitDone(u), ut = u.items.length, isCur = curUnit === u; ui++;
+      return `<button class="card step ${ud === ut ? "ok" : ""} ${isCur ? "cur" : ""}" data-unit="${u.id}"><div class="ic">${i + 1}.${ui}</div><div class="grow">${isCur ? `<div class="here">Ты здесь</div>` : ""}<div class="row"><b class="grow">${esc(u.title)}</b>${ud === ut ? `<span class="badge">✓</span>` : `<span class="small muted">${ud}/${ut}</span>`}</div><div class="small muted">${esc(u.kz)}</div><div class="bar"><i style="width:${(ud / ut) * 100}%"></i></div></div></button>`; }).join("");
     return `${i === 2 ? `<div class="sep">Тематические блоки — в любом порядке</div>` : ""}
-      <section class="blk ${state}"><div class="blkhead"><div class="blknum">${d === t ? "✓" : b.icon}</div><div class="grow"><b>Блок ${i + 1} · ${esc(b.title)}</b> <span class="small muted">${d}/${t}</span><small>${esc(b.about)}</small></div></div><div class="steps">${steps}</div></section>`;
+      <section class="blk ${state}"><div class="blkhead"><div class="blknum">${d === t ? ic("check") : i + 1}</div><div class="grow"><b>Блок ${i + 1} · ${esc(b.title)}</b> <span class="small muted">${d}/${t}</span><small>${esc(b.about)}</small></div></div><div class="steps">${steps}</div></section>`;
   }).join("");
   $app.innerHTML = `
     <h1>Сәлем, ${esc(S.name)}! ${esc(S.emoji)}</h1>
     <div class="muted">${st ? `Серия ${st} ${plural(st, "день", "дня", "дней")} подряд — так держать!` : "Начни серию — позанимайся сегодня."}</div>
     <div class="chips">
-      <div class="chip"><b>📚 ${n}</b><span>из ${TOTAL} слов</span></div>
-      <div class="chip"><b>⭐ ${wk}</b><span>очков за неделю</span></div>
-      <div class="chip"><b>🔥 ${st}</b><span>${plural(st, "день", "дня", "дней")} подряд</span></div>
+      <div class="chip"><b>${n}</b><span>из ${TOTAL} слов</span></div>
+      <div class="chip"><b>${wk}</b><span>очков за неделю</span></div>
+      <div class="chip"><b>${st}</b><span>${plural(st, "день", "дня", "дней")} подряд</span></div>
     </div>
     <div class="card pod" style="margin-top:14px">
       <div class="small" style="opacity:.85">Фраза дня</div>
       <div class="kz">${esc(pod.kz)}</div><div class="tr">${esc(pod.tr)}</div><div class="ru">${esc(pod.ru)}</div>
     </div>
-    ${list.length > 1 ? `<button class="card row marathon" data-tab2="rank" style="margin-top:12px;width:100%;text-align:left"><span style="font-size:28px">🏁</span><div class="grow"><b>Марафон недели</b><div class="small muted">Ты на ${myPlace} месте из ${list.length} · лидер: ${esc(list[0].p.name)} (${list[0].xp})</div></div><span>›</span></button>` : ""}
+    ${list.length > 1 ? `<button class="card row marathon" data-tab2="rank" style="margin-top:12px;width:100%;text-align:left"><div class="round-ic" style="background:transparent;color:var(--gold)">${ic("flag")}</div><div class="grow"><b>Марафон недели</b><div class="small muted">Ты на ${myPlace} месте из ${list.length} · лидер: ${esc(list[0].p.name)} (${list[0].xp})</div></div><span>›</span></button>` : ""}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
-      ${curUnit ? `<button class="btn" data-unit="${curUnit.id}">▶ Продолжить</button>` : `<button class="btn" disabled>Всё пройдено 🎓</button>`}
-      <button class="btn ghost" data-tab2="cards">📇 Карточки${due ? ` (${due})` : ""}</button>
+      ${curUnit ? `<button class="btn" data-unit="${curUnit.id}">Продолжить</button>` : `<button class="btn" disabled>Всё пройдено</button>`}
+      <button class="btn ghost" data-tab2="cards">Карточки${due ? ` (${due})` : ""}</button>
     </div>
     <h2>Роадмап</h2>
     ${blocks}
-    <p class="small muted center" style="margin-top:18px">Новое слово +10 ⭐ · карточка +3 ⭐ · раздел +20 ⭐ · без ошибок +10 ⭐</p>`;
+    <p class="small muted center" style="margin-top:18px">Очки: новое слово +10 · карточка +3 · раздел +20 · без ошибок +10</p>`;
 }
 
 function renderUnit() {
   const u = window.UNITS.find((x) => x.id === route.id);
-  const rules = u.id === "letters" ? `<h2>Главные правила чтения</h2>${window.READING_RULES.map(([t, d]) => `<div class="card rule"><b>${esc(t)}</b><span class="muted small">${esc(d)}</span></div>`).join("")}<h2>Буквы</h2><p class="muted small" style="margin-top:-4px">Остальные буквы читаются как в русском.</p>` : "";
   $app.innerHTML = `
-    <div class="top"><button class="back" data-act="home">←</button><div class="grow"><h1>${u.icon} ${esc(u.title)}</h1></div></div>
+    <div class="top"><button class="back" data-act="home">←</button><div class="grow"><h1>${esc(u.title)}</h1></div></div>
     <p class="muted" style="margin-top:0">${esc(u.kz)} · ${esc(u.about)}</p>
     ${!kkVoice ? `<p class="small muted">Заглавные буквы в подсказке — ударение. Прочитай вслух 2–3 раза и сразу используй в разговоре.</p>` : ""}
-    ${rules}
     ${u.items.map((w) => `<div class="card word"><div class="kz"><span class="grow">${esc(w.kz)}</span>${S.learned[w.id] ? `<span class="done">✓</span>` : ""}${sayBtn(w)}</div><div class="tr">${esc(w.tr)}</div><div class="ru">${esc(w.ru)}</div>${w.note ? `<div class="note">${esc(w.note)}</div>` : ""}${exHtml(w)}</div>`).join("")}
-    <div class="sticky" style="display:grid;grid-template-columns:1fr auto;gap:8px"><button class="btn" data-quiz="${u.id}">Проверить себя (${u.items.length})</button><button class="btn ghost" data-flashunit="${u.id}" style="width:auto">📇</button></div>`;
+    <div class="sticky" style="display:grid;grid-template-columns:1fr auto;gap:8px"><button class="btn" data-quiz="${u.id}">Проверить себя (${u.items.length})</button><button class="btn ghost" data-flashunit="${u.id}" style="width:auto" aria-label="Карточки">${ic("cards")}</button></div>`;
 }
 const exHtml = (w) => w.ex.length ? `<div class="ex">${w.ex.map(([k, r]) => `<div><b>${esc(k)}</b><br><span class="muted">${esc(r)}</span></div>`).join("")}</div>` : "";
 
@@ -435,13 +457,13 @@ function renderCards() {
   const due = dueIds();
   const blocks = window.BLOCKS.map((b) => {
     const items = b.units.flatMap((u) => u.items), fresh = items.filter((w) => !S.learned[w.id]).length;
-    return `<button class="card deck" data-flashblock="${b.id}"><div class="ava" style="border-radius:14px">${b.icon}</div><div class="grow"><b>${esc(b.title)}</b><div class="small muted">${fresh ? `${fresh} ${plural(fresh, "новая карточка", "новые карточки", "новых карточек")}` : "все слова выучены — можно освежить"}</div></div><span>›</span></button>`;
+    return `<button class="card deck" data-flashblock="${b.id}"><div class="round-ic" style="font-weight:800;font-size:18px">${window.BLOCKS.indexOf(b) + 1}</div><div class="grow"><b>${esc(b.title)}</b><div class="small muted">${fresh ? `${fresh} ${plural(fresh, "новая карточка", "новые карточки", "новых карточек")}` : "все слова выучены — можно освежить"}</div></div><span>›</span></button>`;
   }).join("");
   $app.innerHTML = `
     <h1>Карточки</h1>
     <p class="muted" style="margin-top:2px">Как в Anki: спереди слово на казахском, сзади — все переводы и примеры. Честно отвечай «помню» или «не помню».</p>
     <div class="card" style="margin-top:12px">
-      <div class="row"><span style="font-size:34px">🔁</span><div class="grow"><b>Повторение на сегодня</b><div class="small muted">${due.length ? `${due.length} ${plural(due.length, "карточка ждёт", "карточки ждут", "карточек ждут")} тебя` : "На сегодня всё повторено 👏"}</div></div></div>
+      <div class="row"><div class="round-ic">${ic("repeat")}</div><div class="grow"><b>Повторение на сегодня</b><div class="small muted">${due.length ? `${due.length} ${plural(due.length, "карточка ждёт", "карточки ждут", "карточек ждут")} тебя` : "На сегодня всё повторено"}</div></div></div>
       <button class="btn" data-act="flash-due" style="margin-top:12px" ${due.length ? "" : "disabled"}>Повторять</button>
     </div>
     <h2>Учить новые слова карточками</h2>
@@ -455,26 +477,26 @@ function startFlash(ids, title) {
 function renderFlash() {
   const f = route, id = f.deck[f.i];
   if (!id) return finishFlash();
-  const w = BY_ID[id], isL = w.unit === "letters";
+  const w = BY_ID[id];
   const means = w.ru.split(" / ");
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="quit-flash">✕</button><div class="progress"><i style="width:${(f.i / f.deck.length) * 100}%"></i></div><span class="small muted">${f.i + 1}/${f.deck.length}</span></div>
     <div class="flash" id="flash">
 ${!f.flipped ? `      <div class="face front card">
-        <div class="lbl" style="margin:0 0 14px">${isL ? "Как читается эта буква?" : "Вспомни перевод"}</div>
+        <div class="lbl" style="margin:0 0 14px">Вспомни перевод</div>
         <div class="big">${esc(w.kz)}</div>
         ${!S.learned[id] ? `<span class="pill" style="margin-top:14px">новое</span>` : ""}
-        <div class="small muted" style="margin-top:26px">👆 нажми, чтобы перевернуть</div>
+        <div class="small muted" style="margin-top:26px">Нажми, чтобы перевернуть</div>
       </div>` : `
       <div class="face rear card">
         <div class="row"><div class="grow"><div style="font-size:24px;font-weight:800">${esc(w.kz)}</div><div class="tr2">${esc(w.tr)}</div></div>${sayBtn(w)}</div>
         <div class="lbl">${means.length > 1 ? "Переводы" : "Перевод"}</div>
         <ul class="means">${means.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>
         ${w.note ? `<div class="lbl">Подсказка</div><div style="margin-top:4px">${esc(w.note)}</div>` : ""}
-        ${w.ex.length ? `<div class="lbl">${isL ? "Примеры слов" : "Как используют"}</div>${exHtml(w)}` : ""}
+        ${w.ex.length ? `<div class="lbl">Как используют</div>${exHtml(w)}` : ""}
       </div>`}
     </div>
-    ${f.flipped ? `<div class="grade"><button class="btn bad" data-grade="0">😕 Не помню</button><button class="btn good" data-grade="1">😊 Помню</button></div>` : `<button class="btn ghost" data-act="flip">Показать ответ</button>`}`;
+    ${f.flipped ? `<div class="grade"><button class="btn bad" data-grade="0">Не помню</button><button class="btn good" data-grade="1">Помню</button></div>` : `<button class="btn ghost" data-act="flip">Показать ответ</button>`}`;
   const card = document.getElementById("flash");
   card.addEventListener("click", (e) => { if (e.target.closest("[data-say]")) return; route.flipped = !route.flipped; renderFlash(); });
 }
@@ -497,10 +519,10 @@ function gradeFlash(ok) {
 function finishFlash() {
   const f = route; push();
   $app.innerHTML = `
-    <div class="hero">📇</div>
+    <div class="badge-ic">${ic("cards")}</div>
     <h1 class="center">Жарайсың!</h1>
     <p class="center muted">Помню: ${f.good} · Повторить ещё: ${f.again}${f.newly ? ` · Новых слов: ${f.newly}` : ""}</p>
-    <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${f.xp} ⭐</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
+    <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${f.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
     <button class="btn" data-tab2="cards">К карточкам</button><div style="height:10px"></div>
     <button class="btn ghost" data-tab2="learn">На главную</button>`;
   $nav.hidden = false;
@@ -513,7 +535,7 @@ function startQuiz(items, opts) {
 }
 function optionsFor(w, dir) {
   const poolUnit = window.UNITS.find((u) => u.id === w.unit).items;
-  let pool = poolUnit.length >= 4 ? poolUnit : ALL.filter((x) => x.unit !== "letters");
+  let pool = poolUnit.length >= 4 ? poolUnit : ALL;
   const key = dir === "kz" ? "ru" : "kz";
   const seen = new Set([w[key]]);
   const wrong = shuffle(pool).filter((x) => x.id !== w.id && !seen.has(x[key]) && seen.add(x[key])).slice(0, 3);
@@ -524,14 +546,13 @@ function renderQuiz() {
   if (!cur) return finishQuiz();
   if (!cur.opts) cur.opts = optionsFor(cur.w, cur.dir);
   const w = cur.w, showKz = cur.dir === "kz", a = q.answered;
-  const isLetters = w.unit === "letters";
-  const label = isLetters ? (showKz ? "Как звучит эта буква?" : "Какая это буква?") : (showKz ? "Что это значит?" : "Как сказать по-казахски?");
+  const label = showKz ? "Что это значит?" : "Как сказать по-казахски?";
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="quit">✕</button><div class="progress"><i style="width:${(q.i / q.items.length) * 100}%"></i></div><span class="small muted">${q.i + 1}/${q.items.length}</span></div>
     <div class="card quizq"><div class="label">${label}</div><div class="big">${esc(showKz ? w.kz : w.ru)}</div>${showKz && a ? `<div class="tr" style="color:var(--brand);font-weight:600;margin-top:6px">${esc(w.tr)}</div>` : ""}</div>
     ${cur.opts.map((o) => { const cls = a ? (o.id === w.id ? "ok" : o.id === a ? "bad" : "") : "";
       return `<button class="opt ${cls}" data-ans="${esc(o.id)}" ${a ? "disabled" : ""}>${esc(showKz ? o.ru : o.kz)}</button>`; }).join("")}
-    ${a ? `<div class="fb ${a === w.id ? "ok" : "bad"}"><b>${a === w.id ? "Дұрыс! Верно 👍" : "Не совсем — запомни:"}</b><div style="margin-top:4px"><b>${esc(w.kz)}</b> <span style="color:var(--brand)">${esc(w.tr)}</span> — ${esc(w.ru)}</div>${w.note ? `<div class="small muted" style="margin-top:4px">${esc(w.note)}</div>` : ""}</div>
+    ${a ? `<div class="fb ${a === w.id ? "ok" : "bad"}"><b>${a === w.id ? "Дұрыс! Верно" : "Не совсем — запомни:"}</b><div style="margin-top:4px"><b>${esc(w.kz)}</b> <span style="color:var(--brand)">${esc(w.tr)}</span> — ${esc(w.ru)}</div>${w.note ? `<div class="small muted" style="margin-top:4px">${esc(w.note)}</div>` : ""}</div>
       <button class="btn" data-act="next">${q.i + 1 < q.items.length ? "Дальше" : "Готово"}</button>` : ""}`;
 }
 function answer(id) {
@@ -544,14 +565,13 @@ function answer(id) {
     if (!S.learned[cur.w.id]) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); q.xp += 10; q.newly++; }
     else if (q.review || q.firstTry[cur.w.id]) { addXP(3); q.xp += 3; }
     save();
-    if (kkVoice && !isLettersWord(cur.w)) speak(cur.w.kz);
+    if (kkVoice) speak(cur.w.kz);
   } else {
     q.mistakes++; q.firstTry[cur.w.id] = false;
     q.items.push({ w: cur.w, dir: cur.dir === "kz" ? "ru" : "kz" }); // повторим в конце
   }
   renderQuiz();
 }
-const isLettersWord = (w) => w.unit === "letters";
 function finishQuiz() {
   const q = route.q;
   let bonus = 0;
@@ -565,11 +585,11 @@ function renderResult() {
   const u = q.unit && window.UNITS.find((x) => x.id === q.unit);
   const idx = u ? window.UNITS.indexOf(u) : -1, nextU = idx >= 0 ? window.UNITS[idx + 1] : null;
   $app.innerHTML = `
-    <div class="hero">${perfect ? "🏆" : "💪"}</div>
+    <div class="badge-ic">${ic(perfect ? "trophy" : "check")}</div>
     <h1 class="center">${perfect ? "Керемет! Без ошибок!" : "Жарайсың! Готово!"}</h1>
     <p class="center muted">${q.newly ? `Новых слов: ${q.newly} · ` : ""}Ошибок: ${q.mistakes}</p>
-    <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${q.xp} ⭐</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
-    ${nextU ? `<button class="btn" data-unit="${nextU.id}">Дальше: ${nextU.icon} ${esc(nextU.title)}</button><div style="height:10px"></div>` : ""}
+    <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${q.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
+    ${nextU ? `<button class="btn" data-unit="${nextU.id}">Дальше: ${esc(nextU.title)}</button><div style="height:10px"></div>` : ""}
     <button class="btn ghost" data-act="home">На главную</button>`;
 }
 
@@ -580,12 +600,12 @@ function renderRank() {
   const val = (p) => rankMode === "week" ? weekXP(p.days) : rankMode === "all" ? totalXP(p.days) : learnedCount(p);
   const unitLbl = rankMode === "words" ? "слов" : "очков";
   const sorted = list.map((p) => ({ p, v: val(p) })).sort((a, b) => b.v - a.v);
-  const medal = (i, v) => v > 0 && i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1;
+  const medal = (i, v) => `<div class="place ${v > 0 && i < 3 ? "p" + (i + 1) : ""}">${i + 1}</div>`;
   const spark = (p) => { let h = ""; const st = parseDay(wk); const vals = [...Array(7)].map((_, i) => p.days[dayKey(addDays(st, i))] || 0); const mx = Math.max(30, ...vals); vals.forEach((v) => (h += `<i class="${v ? "" : "z"}" style="height:${v ? Math.max(4, (v / mx) * 22) : 2}px"></i>`)); return `<div class="spark" title="Пн–Вс">${h}</div>`; };
   $app.innerHTML = `
     <h1>Рейтинг семьи</h1>
     <div class="card marathon" style="margin-top:10px">
-      <div class="row"><span style="font-size:30px">🏁</span><div class="grow"><b>Марафон: ${weekLabel(wk)}</b><div class="small muted">${daysLeft ? `До финиша ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}` : "Сегодня финиш — последний рывок!"} · победитель получает 🏆</div></div></div>
+      <div class="row"><div class="round-ic" style="background:transparent;color:var(--gold)">${ic("flag")}</div><div class="grow"><b>Марафон: ${weekLabel(wk)}</b><div class="small muted">${daysLeft ? `До финиша ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}` : "Сегодня финиш — последний рывок!"} · победитель получает кубок</div></div></div>
     </div>
     <div class="tabs">
       <button data-rank="week" class="${rankMode === "week" ? "on" : ""}">Неделя</button>
@@ -593,16 +613,16 @@ function renderRank() {
       <button data-rank="words" class="${rankMode === "words" ? "on" : ""}">Слова</button>
     </div>
     ${sorted.map(({ p, v }, i) => { const c = cupsOf(p.id, hof), st = streak(p.days);
-      return `<div class="card player ${p.me ? "me" : ""}"><div class="place">${medal(i, v)}</div><div class="ava">${esc(p.emoji)}</div>
+      return `<div class="card player ${p.me ? "me" : ""}">${medal(i, v)}${ava(p)}
         <div class="grow"><div class="pname">${esc(p.name)}${p.me ? " <span class='small muted'>(ты)</span>" : ""}</div>
-        <div class="small muted">${c.gold ? `🏆×${c.gold} ` : ""}${st ? `🔥${st} ` : ""}📚${learnedCount(p)}</div>${spark(p)}</div>
+        <div class="small muted">${[c.gold ? `кубков: ${c.gold}` : "", st ? `серия: ${st}` : "", `слов: ${learnedCount(p)}`].filter(Boolean).join(" · ")}</div>${spark(p)}</div>
         <div class="val">${v}<small>${unitLbl}</small></div></div>`; }).join("")}
     ${!ONLINE ? `<div class="card small muted" style="margin-top:10px">Общий рейтинг пока не подключён — видно только тебя. Подключение описано в ИНСТРУКЦИЯ.md.</div>` : syncState === "err" ? `<div class="card small muted" style="margin-top:10px">Нет связи с сервером — показаны последние данные. Прогресс сохранится и отправится позже.</div>` : ""}
-    <p class="center"><button class="linkbtn" data-act="refresh">↻ Обновить</button></p>
-    <h2>🏆 Зал славы</h2>
-    <div class="card">${hof.length ? hof.slice(0, 12).map((w) => `<div class="hof"><span class="muted">${weekLabel(w.week)}</span><span>${w.rank.slice(0, 3).map((x, i) => `${["🥇", "🥈", "🥉"][i]} ${esc(x.p.name)}`).join(" &nbsp;")}</span></div>`).join("") : `<div class="muted small">Первые кубки разыграем в конце этой недели. Неделя — с понедельника по воскресенье.</div>`}</div>
+    <p class="center"><button class="linkbtn" data-act="refresh">${ic("refresh")} Обновить</button></p>
+    <h2>Зал славы</h2>
+    <div class="card">${hof.length ? hof.slice(0, 12).map((w) => `<div class="hof"><span class="muted">${weekLabel(w.week)}</span><span>${w.rank.slice(0, 3).map((x, i) => `${i + 1}. ${esc(x.p.name)}`).join(" &nbsp; ")}</span></div>`).join("") : `<div class="muted small">Первые кубки разыграем в конце этой недели. Неделя — с понедельника по воскресенье.</div>`}</div>
     <h2>Правила</h2>
-    <div class="card small"><div>⭐ Новое слово — <b>+10</b>, повторение — <b>+3</b></div><div>✅ Пройденный раздел — <b>+20</b>, без ошибок — ещё <b>+10</b></div><div>🏁 Каждую неделю — новый марафон. Кто набрал больше очков к воскресенью — получает 🏆, 2-е и 3-е места — 🥈🥉</div><div>🔥 Серия — сколько дней подряд ты занимался</div></div>`;
+    <div class="card small" style="display:grid;gap:6px"><div>Новое слово — <b>+10</b>, карточка или повторение — <b>+3</b></div><div>Пройденный раздел — <b>+20</b>, без ошибок — ещё <b>+10</b></div><div>Каждую неделю (пн–вс) — новый марафон. Кто наберёт больше очков к воскресенью, получает кубок; 2-е и 3-е места тоже попадают в зал славы.</div><div>Серия — сколько дней подряд ты занимался.</div></div>`;
 }
 
 /* ---------- профиль ---------- */
@@ -610,25 +630,24 @@ function renderMe() {
   const hof = hallOfFame(allPlayers()), c = cupsOf(S.id, hof);
   const me = { ...S }, ach = achievements(me, c);
   $app.innerHTML = `
-    <div class="center"><div class="ava" style="width:84px;height:84px;font-size:46px;margin:10px auto 8px">${esc(S.emoji)}</div><h1>${esc(S.name)}</h1></div>
+    <div class="center">${ava(S, "width:84px;height:84px;font-size:38px;margin:10px auto 8px")}<h1>${esc(S.name)}</h1></div>
     <div class="chips">
       <div class="chip"><b>${learnedCount()}</b><span>слов</span></div>
       <div class="chip"><b>${totalXP(S.days)}</b><span>очков всего</span></div>
       <div class="chip"><b>${activeDays(S.days)}</b><span>дней занятий</span></div>
       <div class="chip"><b>${streak(S.days)}</b><span>серия сейчас</span></div>
       <div class="chip"><b>${bestStreak(S.days)}</b><span>лучшая серия</span></div>
-      <div class="chip"><b>🏆${c.gold} 🥈${c.silver} 🥉${c.bronze}</b><span>кубки</span></div>
+      <div class="chip"><b>${c.gold}·${c.silver}·${c.bronze}</b><span>места 1·2·3</span></div>
     </div>
     <h2>Достижения</h2>
-    <div class="ach">${ach.map(([e, t, on]) => `<div class="${on ? "" : "off"}"><b>${e}</b>${esc(t)}</div>`).join("")}</div>
+    <div class="ach">${ach.map(([e, t, on]) => `<div class="${on ? "" : "off"}"><b>${ic(e)}</b>${esc(t)}</div>`).join("")}</div>
     <h2>Настройки</h2>
     <div class="card">
       <b>Имя</b><input class="field" id="nm2" maxlength="20" value="${esc(S.name)}" style="margin:8px 0 12px">
-      <b>Значок</b><div class="emojis">${EMOJIS.map((e) => `<button data-emo2="${e}" class="${e === S.emoji ? "on" : ""}">${e}</button>`).join("")}</div>
       <button class="btn ghost" data-act="save-name">Сохранить</button>
     </div>
-    <p class="small muted center" style="margin-top:16px">Синхронизация: ${{ off: "выключена (рейтинг только на этом телефоне)", ok: "✓ работает", err: "нет связи, отправим позже", "…": "…" }[syncState]}<br>${kkVoice ? "🔊 Казахский голос найден" : "Казахского голоса в телефоне нет — ориентируйся на подсказки произношения"}</p>
-    ${ONLINE ? `<p class="center"><button class="linkbtn small" data-act="admin">⚙️ Управление участниками</button></p>` : ""}`;
+    <p class="small muted center" style="margin-top:16px">Синхронизация: ${{ off: "выключена (рейтинг только на этом телефоне)", ok: "✓ работает", err: "нет связи, отправим позже", "…": "…" }[syncState]}<br>${kkVoice ? "Казахский голос найден" : "Казахского голоса в телефоне нет — ориентируйся на подсказки произношения"}</p>
+    ${ONLINE ? `<p class="center"><button class="linkbtn small" data-act="admin">${ic("settings")} Управление участниками</button></p>` : ""}`;
 }
 
 /* ---------- админка ---------- */
@@ -647,7 +666,7 @@ function renderAdmin() {
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="home">←</button><h1>Участники</h1></div>
     <p class="muted">Удалённый человек пропадёт из рейтинга. Если он снова откроет приложение, его попросят создать профиль заново.</p>
-    ${list.length ? list.map((p) => `<div class="card player"><div class="ava">${esc(p.emoji)}</div><div class="grow"><div class="pname">${esc(p.name)}${S && p.id === S.id ? " <span class='small muted'>(ты)</span>" : ""}</div><div class="small muted">📚${learnedCount(p)} · ⭐${totalXP(p.days)} · ${activeDays(p.days)} дн.</div></div><button class="btn ghost" style="width:auto;padding:10px 14px;color:var(--bad)" data-del="${esc(p.id)}">🗑</button></div>`).join("") : `<p class="muted center">Участников пока нет.</p>`}
+    ${list.length ? list.map((p) => `<div class="card player">${ava(p)}<div class="grow"><div class="pname">${esc(p.name)}${S && p.id === S.id ? " <span class='small muted'>(ты)</span>" : ""}</div><div class="small muted">слов: ${learnedCount(p)} · очков: ${totalXP(p.days)} · дней: ${activeDays(p.days)}</div></div><button class="btn ghost" style="width:auto;padding:10px 14px;color:var(--bad)" data-del="${esc(p.id)}" aria-label="Удалить">${ic("trash")}</button></div>`).join("") : `<p class="muted center">Участников пока нет.</p>`}
     <p class="center"><button class="linkbtn" data-act="admin-logout">Выйти из режима админа</button></p>`;
 }
 
@@ -655,8 +674,6 @@ function renderAdmin() {
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   const d = t.dataset;
-  if (d.emo) { ob.emoji = d.emo; return renderOnboarding(); }
-  if (d.emo2) { S.emoji = d.emo2; document.querySelectorAll("[data-emo2]").forEach((b) => b.classList.toggle("on", b === t)); return; }
   if (d.pick) { const p = players.find((x) => x.id === d.pick); if (!p) return; S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs } }; store.set(S); ob.picking = false; toast(`С возвращением, ${p.name}!`); return render(); }
   if (d.unit) return go({ name: "unit", id: d.unit });
   if (d.quiz) { const u = window.UNITS.find((x) => x.id === d.quiz); return startQuiz(u.items, { unit: u.id }); }
@@ -682,9 +699,9 @@ document.addEventListener("click", async (e) => {
   switch (d.act) {
     case "ob-go": {
       const name = (ob.name || "").trim();
-      if (!name) { toast("Напиши своё имя 🙂"); return document.getElementById("nm").focus(); }
-      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: ob.emoji, learned: {}, days: {}, srs: {} };
-      save(); push(); tab = "learn"; render(); return go({ name: "unit", id: "letters" });
+      if (!name) { toast("Напиши своё имя"); return document.getElementById("nm").focus(); }
+      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: "", learned: {}, days: {}, srs: {} };
+      save(); push(); tab = "learn"; render(); return go({ name: "unit", id: window.UNITS[0].id });
     }
     case "ob-pick": ob.picking = true; renderOnboarding(); await pull(); return renderOnboarding();
     case "ob-back": ob.picking = false; return renderOnboarding();
