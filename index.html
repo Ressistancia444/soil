@@ -52,6 +52,37 @@ body{min-height:100dvh}
 .lang{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .lang.on{background:var(--brand-soft);border-color:transparent;color:var(--brand)}
 #app{position:relative;z-index:1}
+/* истории */
+.storygrid{display:grid;grid-template-columns:1fr;gap:10px}
+.storytile{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px}
+.mono{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:18px;letter-spacing:.02em;color:var(--gold);background:radial-gradient(circle at 30% 30%,rgba(246,194,46,.25),rgba(246,194,46,.06));border:1.5px solid rgba(246,194,46,.55)}
+.card.storymap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:3;padding:10px;margin:8px 0 12px;background:rgba(9,14,18,.94)}
+.storymap .mapbox2{position:relative;width:100%}
+.storymap svg{display:block;width:100%;height:auto}
+.storymap .when{position:absolute;left:8px;bottom:4px;pointer-events:none}
+.storymap .when b{display:block;font-size:26px;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+.storymap .when span{font-size:12px;color:var(--muted)}
+.sm-land{stroke:rgba(255,255,255,.13);stroke-width:.5;stroke-linecap:round;fill:none}
+.sm-kz{stroke:var(--brand);stroke-width:.5;stroke-linecap:round;fill:none;opacity:.55}
+.sm-route{fill:none;stroke:var(--gold);stroke-width:.45;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1.2 .8;animation:march 1.6s linear infinite}
+@keyframes march{to{stroke-dashoffset:-4}}
+.sm-pt{fill:var(--card-solid);stroke:var(--gold);stroke-width:.35}
+.sm-pt.cur{fill:var(--brand);stroke:var(--brand)}
+.sm-ring{fill:none;stroke:var(--brand);stroke-width:.3;animation:ring 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(3.2);opacity:0}}
+.sm-lbl{font-size:2.1px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:rgba(5,8,11,.85);stroke-width:.6px}
+.sm-lbl.dim{fill:var(--muted)}
+.para{padding:16px;margin-bottom:10px;transition:border-color .3s,background .3s}
+.para.on{border-color:rgba(60,196,230,.55)}
+.kzt{font-size:19px;line-height:1.75;margin:0}
+.w{cursor:pointer;border-radius:5px;padding:1px 0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background-image:linear-gradient(var(--line),var(--line));background-size:100% 1px;background-position:0 100%;background-repeat:no-repeat}
+.w.hot{background:var(--brand-soft);color:var(--brand)}
+.rut{margin:10px 0 0;color:var(--muted);font-size:15px}
+#gloss{position:fixed;z-index:50;max-width:min(300px,86vw);padding:9px 13px;border-radius:12px;background:#0F1A20;border:1px solid rgba(60,196,230,.45);box-shadow:0 10px 30px rgba(0,0,0,.45);pointer-events:none;animation:pop .14s ease-out}
+#gloss b{display:block;color:var(--brand);font-size:14px}
+#gloss span{font-size:16px}
+.qopt{display:inline-flex;margin:8px 8px 0 0;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card)}
+.qopt.ok{border-color:var(--ok);background:var(--ok-soft)}.qopt.bad{border-color:var(--bad);background:var(--bad-soft)}
 .abc{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .abc div{background:var(--card);border:1px solid var(--line);border-radius:14px;aspect-ratio:1;display:grid;place-items:center;font-size:22px;font-weight:700}
 .abc div.kz{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
@@ -200,6 +231,7 @@ h2{font-size:18px;margin:22px 0 10px}
 <script src="config.js"></script>
 <script src="earth.js" defer></script>
 <script src="data.js"></script>
+<script src="stories.js"></script>
 <script>
 "use strict";
 /* ================== утилиты ================== */
@@ -371,6 +403,7 @@ const store = {
 };
 let S = store.get(); // {id,name,emoji,learned:{id:1},days:{day:xp},srs:{id:{b,due}}}
 if (S && !S.srs) S.srs = {};
+if (S && !S.stories) S.stories = {};
 let players = [];    // все игроки с сервера
 let tab = "learn";
 let rankMode = "week";
@@ -403,16 +436,17 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {} }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
   for (const [k, v] of Object.entries(remote.days)) if (typeof v === "number" && v > (local.days[k] || 0)) local.days[k] = v;
+  local.stories = local.stories || {}; for (const k of Object.keys(remote.stories || {})) local.stories[k] = 1;
   for (const [k, v] of Object.entries(remote.srs)) { const l = local.srs[k]; if (v && typeof v.b === "number" && (!l || v.b > l.b)) local.srs[k] = { b: v.b, due: String(v.due) }; }
 }
 async function pull() {
@@ -505,7 +539,7 @@ function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash"));
   $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && !route));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc }[route.name]();
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, story: renderStory }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "cards") renderCards(); else if (tab === "rank") renderRank(); else renderMe();
 }
 
@@ -578,6 +612,8 @@ function renderLearn() {
       <button class="btn ghost" data-tab2="cards">Карточки${due ? ` (${due})` : ""}</button>
     </div>
     <button class="card abclink" data-act="abc"><span class="letters">Әә Ғғ Ққ</span><div class="grow"><b>Алфавит</b><div class="small muted">42 буквы, 9 из них казахские</div></div><span>›</span></button>
+    <h2>Истории</h2>
+    <div class="storygrid">${window.STORIES.map((st) => `<button class="card storytile" data-story="${st.id}"><div class="mono">${esc(initials(st.name))}</div><div class="grow"><b>${esc(st.name)}</b> <span class="small muted">${esc(st.years)}</span><div class="small muted">${esc(st.about)}</div></div>${S.stories && S.stories[st.id] ? `<span class="badge">✓</span>` : `<span class="small muted">›</span>`}</button>`).join("")}</div>
     <h2>Роадмап</h2>
     ${blocks}
     <p class="small muted center" style="margin-top:18px">Очки: новое слово +10 · карточка +3 · раздел +20 · без ошибок +10</p>`;
@@ -603,6 +639,99 @@ function renderAbc() {
     <p class="muted" style="margin-top:0">42 буквы. Выделены 9 казахских букв.</p>
     <div class="abc">${ABC.map((l) => `<div class="${KZ_LETTERS.has(l) ? "kz" : ""}">${l}${l.toLowerCase()}</div>`).join("")}</div>`;
 }
+
+/* ---------- истории ---------- */
+const initials = (name) => name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2);
+// разбор разметки: слово{перевод}, [фраза]{перевод}, просто слово
+function storyTokens(text) {
+  const out = [], re = /\[([^\]]+)\]\{([^}]*)\}|([^\s{]+)\{([^}]*)\}|(\S+)/g; let m;
+  while ((m = re.exec(text))) out.push(m[1] ? { t: m[1], g: m[2] } : m[3] ? { t: m[3], g: m[4] } : { t: m[5] });
+  return out;
+}
+const storyHtml = (text) => storyTokens(text).map((k) => k.g ? `<span class="w" data-g="${esc(k.g)}">${esc(k.t)}</span>` : esc(k.t)).join(" ");
+const plainText = (text) => storyTokens(text).map((k) => k.t).join(" ");
+
+function storyMapSvg(st, active) {
+  const R = window.REGION_MAP;
+  const xy = ([lon, lat]) => [(lon - R.lon0) / R.step - 0.5, (R.lat0 - lat) / R.step - 0.5];
+  // маршрут: места по порядку абзацев до текущего (без повторов подряд)
+  const upto = active < 0 ? st.paragraphs.length : active + 1;
+  const seq = [];
+  st.paragraphs.slice(0, upto).forEach((p) => { if (p.place && seq[seq.length - 1] !== p.place) seq.push(p.place); });
+  const cur = seq[seq.length - 1];
+  const pts = seq.map((k) => xy(st.places[k]));
+  const route = pts.length > 1 ? `<polyline class="sm-route" points="${pts.map((p) => p.join(",")).join(" ")}"/>` : "";
+  const dots = Object.entries(st.places).map(([k, pl]) => {
+    const [x, y] = xy(pl), seen = seq.includes(k), isCur = k === cur && active >= 0 && st.paragraphs[active].place;
+    const lx = x > R.w - 14 ? x - 1.6 : x + 1.6, anchor = x > R.w - 14 ? "end" : "start";
+    return `${isCur ? `<circle class="sm-ring" cx="${x}" cy="${y}" r=".9"/>` : ""}<circle class="sm-pt ${isCur ? "cur" : ""}" cx="${x}" cy="${y}" r="${seen ? 0.9 : 0.55}" style="opacity:${seen ? 1 : 0.35}"/>${seen ? `<text class="sm-lbl ${isCur ? "" : "dim"}" x="${lx}" y="${y + 0.75}" text-anchor="${anchor}">${esc(pl[2])}</text>` : ""}`;
+  }).join("");
+  return `<svg viewBox="-0.5 -0.5 ${R.w} ${R.h}" aria-hidden="true"><path class="sm-land" d="${R.land}"/><path class="sm-kz" d="${R.kz}"/>${route}${dots}</svg>`;
+}
+function storyWhen(st, active) {
+  const p = st.paragraphs[active];
+  if (!p || !p.year) return `<b>Бүгін</b><span>сегодня</span>`;
+  const age = p.year - st.born;
+  return `<b>${p.year}</b><span>${age ? `${esc(st.short || st.name)} ${age} жаста · ему ${age} ${plural(age, "год", "года", "лет")}` : "дүниеге келді · родился"}</span>`;
+}
+function renderStory() {
+  const st = window.STORIES.find((x) => x.id === route.id), a = route.active ?? 0;
+  route.answers = route.answers || {};
+  $app.innerHTML = `
+    <div class="top"><button class="back" data-act="home">←</button><div class="grow"><h1 style="font-size:22px">${esc(st.name)}</h1><div class="small muted">${esc(st.ru)} · ${esc(st.years)}</div></div></div>
+    <div class="card storymap"><div class="mapbox2"><div id="smap">${storyMapSvg(st, a)}</div><div class="when" id="swhen">${storyWhen(st, a)}</div></div></div>
+    <p class="small muted" style="margin:0 0 10px">Зажми слово — сверху появится перевод. Карта следит за историей.</p>
+    ${st.paragraphs.map((p, i) => `<div class="card para ${i === a ? "on" : ""}" data-para="${i}"><p class="kzt">${storyHtml(p.kz)}</p><button class="linkbtn small" style="padding:8px 0 0" data-tr="${i}">Перевод абзаца</button><p class="rut" id="tr${i}" hidden>${esc(p.ru)}</p></div>`).join("")}
+    <h2 data-para="${st.paragraphs.length - 1}" data-end="1">Тексеру · проверка</h2>
+    ${st.quiz.map((q, qi) => `<div class="card para"><div class="kzt" style="font-size:17px">${storyHtml(q.q)}</div><div>${q.options.map((o, oi) => {
+      const ans = route.answers[qi], cls = ans === undefined ? "" : oi === q.answer ? "ok" : oi === ans ? "bad" : "";
+      return `<button class="qopt ${cls}" data-qa="${qi}:${oi}" ${ans !== undefined ? "disabled" : ""}>${storyHtml(o)}</button>`; }).join("")}</div></div>`).join("")}
+    <button class="btn" data-act="story-done" style="margin-top:6px">${S.stories[st.id] ? "Прочитано ✓" : "Прочитал(а) · +15"}</button>`;
+  storySync();
+}
+// карта меняется, когда абзац доходит до середины экрана: последний абзац, чей верх выше 45% высоты
+function storySync() {
+  if (!route || route.name !== "story") return;
+  const st = window.STORIES.find((x) => x.id === route.id);
+  let i = 0;
+  document.querySelectorAll("[data-para]").forEach((el) => { if (el.getBoundingClientRect().top < innerHeight * 0.45) i = +el.dataset.para; });
+  if (route.active === i && document.getElementById("smap").dataset.i === String(i)) return;
+  route.active = i;
+  document.querySelectorAll(".para[data-para]").forEach((el) => el.classList.toggle("on", +el.dataset.para === i));
+  const m = document.getElementById("smap"); m.innerHTML = storyMapSvg(st, i); m.dataset.i = i;
+  document.getElementById("swhen").innerHTML = storyWhen(st, i);
+}
+let storyTick = 0;
+addEventListener("scroll", () => { if (!storyTick) storyTick = requestAnimationFrame(() => { storyTick = 0; storySync(); }); }, { passive: true });
+
+
+// перевод слова: зажать (на телефоне) или кликнуть (мышью)
+(function glossing() {
+  let timer = null, startX = 0, startY = 0, hot = null;
+  const box = document.createElement("div"); box.id = "gloss"; box.hidden = true; document.body.appendChild(box);
+  function show(w) {
+    hide(); hot = w; w.classList.add("hot");
+    box.innerHTML = `<b>${esc(w.textContent)}</b><span>${esc(w.dataset.g)}</span>`; box.hidden = false;
+    const r = w.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
+    let left = Math.min(Math.max(8, r.left + r.width / 2 - bw / 2), innerWidth - bw - 8);
+    let top = r.top - bh - 8; if (top < 8) top = r.bottom + 8;
+    box.style.left = left + "px"; box.style.top = top + "px";
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+  function hide() { box.hidden = true; if (hot) hot.classList.remove("hot"); hot = null; }
+  document.addEventListener("pointerdown", (e) => {
+    const w = e.target.closest(".w"); clearTimeout(timer);
+    if (!w) { hide(); return; }
+    if (e.pointerType === "mouse") { show(w); return; }
+    startX = e.clientX; startY = e.clientY;
+    timer = setTimeout(() => show(w), 320);
+  });
+  document.addEventListener("pointermove", (e) => { if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearTimeout(timer); }, { passive: true });
+  document.addEventListener("pointercancel", () => clearTimeout(timer));
+  document.addEventListener("pointerup", () => clearTimeout(timer));
+  addEventListener("scroll", hide, { passive: true });
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest(".w")) e.preventDefault(); });
+})();
 
 /* ---------- карточки ---------- */
 function renderCards() {
@@ -826,7 +955,7 @@ function renderAdmin() {
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   const d = t.dataset;
-  if (d.pick) { const p = players.find((x) => x.id === d.pick); if (!p) return; S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs } }; store.set(S); ob.picking = false; toast(`С возвращением, ${p.name}!`); return render(); }
+  if (d.pick) { const p = players.find((x) => x.id === d.pick); if (!p) return; S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) } }; store.set(S); ob.picking = false; toast(`С возвращением, ${p.name}!`); return render(); }
   if (d.unit) return go({ name: "unit", id: d.unit });
   if (d.quiz) { const u = window.UNITS.find((x) => x.id === d.quiz); return startQuiz(u.items, { unit: u.id }); }
   if (d.ans) return answer(d.ans);
@@ -834,6 +963,17 @@ document.addEventListener("click", async (e) => {
   if (d.rank) { rankMode = d.rank; return renderRank(); }
   if (d.tab2) { tab = d.tab2; route = null; if (tab === "rank") pull().then(render); render(); return window.scrollTo(0, 0); }
   if (d.grade) return gradeFlash(d.grade === "1");
+  if (d.story) return go({ name: "story", id: d.story, active: 0 });
+  if (d.tr) { const el = document.getElementById("tr" + d.tr); el.hidden = !el.hidden; t.textContent = el.hidden ? "Перевод абзаца" : "Скрыть перевод"; return; }
+  if (d.qa) {
+    const [qi, oi] = d.qa.split(":").map(Number), st = window.STORIES.find((x) => x.id === route.id), q = st.quiz[qi];
+    if (route.answers[qi] !== undefined) return;
+    route.answers[qi] = oi;
+    const key = st.id + ":q" + qi;
+    if (oi === q.answer && !S.stories[key]) { S.stories[key] = 1; addXP(3); save(); toast("Дұрыс! +3"); }
+    else if (oi !== q.answer) toast("Не совсем — правильный ответ подсвечен");
+    const y = scrollY; renderStory(); scrollTo(0, y); return;
+  }
   if (d.del) {
     const p = players.find((x) => x.id === d.del); if (!p) return;
     if (!confirm(`Удалить «${p.name}»? Очки, слова и кубки пропадут навсегда.`)) return;
@@ -852,7 +992,7 @@ document.addEventListener("click", async (e) => {
     case "ob-go": {
       const name = (ob.name || "").trim();
       if (!name) { toast("Напиши своё имя"); return document.getElementById("nm").focus(); }
-      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: "", learned: {}, days: {}, srs: {} };
+      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: "", learned: {}, days: {}, srs: {}, stories: {} };
       save(); push(); tab = "learn"; render(); return go({ name: "unit", id: window.UNITS[0].id });
     }
     case "ob-pick": ob.picking = true; renderOnboarding(); await pull(); return renderOnboarding();
@@ -869,6 +1009,11 @@ document.addEventListener("click", async (e) => {
     case "quit-flash": route = null; push(); return render();
     case "admin": await pull(); return go({ name: "admin" });
     case "abc": return go({ name: "abc" });
+    case "story-done": {
+      const st = window.STORIES.find((x) => x.id === route.id);
+      if (!S.stories[st.id]) { S.stories[st.id] = 1; addXP(15); save(); push(); toast("Керемет! +15 к марафону"); }
+      return history.back();
+    }
     case "admin-login": {
       const pin = document.getElementById("apin").value;
       if (!pin) return;
