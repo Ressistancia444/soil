@@ -207,6 +207,13 @@ h2{font-size:18px;margin:22px 0 10px}
 .marathon{background:var(--gold-soft);border-color:transparent}
 .hof{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hof:last-child{border:0}
+.trlv{margin-bottom:10px}.trbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.trbtns .btn{padding:11px}
+.numcheat{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:15px}.numcheat b{display:inline-block;min-width:44px;color:var(--brand)}
+.numshow{font-size:30px;font-weight:800;text-align:center;letter-spacing:.04em;padding:14px;border-radius:16px;border:1.5px dashed rgba(255,255,255,.22);margin:0 0 12px;min-height:66px}
+.numshow.ok{border:1.5px solid var(--ok);background:var(--ok-soft)}.numshow.bad{border:1.5px solid var(--bad);background:var(--bad-soft)}
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.numpad button{padding:16px 0;font-size:24px;font-weight:700;border-radius:14px;background:var(--card);border:1px solid rgba(255,255,255,.14);color:inherit;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.numpad button:active{transform:scale(.96)}.numpad .go{background:var(--brand);color:#04222b;border-color:transparent}.numpad .go:disabled{opacity:.4}.numpad svg{width:26px;height:26px}
+.nbreak{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.nbreak span{display:grid;text-align:center;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.07)}.nbreak span b{font-size:18px}.nbreak span i{font-style:normal;font-size:13px;color:var(--brand)}.nbreak em{font-style:normal;opacity:.6}
 .hof svg{width:14px;height:14px;vertical-align:-2px}.hofm{flex-direction:column;gap:8px}.awl{display:flex;flex-wrap:wrap;gap:6px 14px}.aw{display:inline-flex;align-items:center;gap:4px}.aw-cup svg,.aw-gold svg{color:#E8B400}.aw-silver svg{color:#B8C3C9}.aw-bronze svg{color:#C98A55}
 .ach{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ach div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12px}
@@ -276,6 +283,7 @@ h2{font-size:18px;margin:22px 0 10px}
 <script src="data.js"></script>
 <script src="stories.js"></script>
 <script src="dialogs.js"></script>
+<script src="trainers.js" defer></script>
 <script>
 "use strict";
 /* ================== утилиты ================== */
@@ -732,9 +740,9 @@ function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   // у профиля ещё нет пароля — сначала просим его придумать
   if (ONLINE && PIN_OK && !(S.pin && S.pin.h)) { $nav.hidden = true; return renderSetPin(true); }
-  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build"));
-  $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc"].includes(route.name))));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, pin: () => renderSetPin(false), story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories }[route.name]();
+  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build" || route.name === "numtr"));
+  $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc", "trainers"].includes(route.name))));
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, pin: () => renderSetPin(false), story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories, trainers: () => renderTrainers(), numtr: () => renderNumTr() }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "menu") renderMenu(); else renderMe();
 }
 
@@ -1073,6 +1081,7 @@ function renderMenu() {
       ${tile("m-cards", ic("cards"), "Карточки", due ? `${due} ждут повторения` : "как в Anki")}
       ${tile("m-stories", ic("book"), "Истории", `${read} из ${window.STORIES.length} прочитано`)}
       ${tile("abc", `<span style="font-weight:800;font-size:15px">Әә</span>`, "Алфавит", "42 буквы")}
+      ${tile("m-trainers", `<span style="font-weight:800;font-size:15px">123</span>`, "Тренажёры", "числа, цены, телефон")}
       ${tile("review", ic("repeat"), "Повторение", n < 4 ? "выучи хотя бы 4 слова" : "10 слов вперемешку", n < 4)}
     </div>
     <h2>Истории</h2>
@@ -1547,6 +1556,7 @@ document.addEventListener("click", async (e) => {
     case "refresh": await pull(); toast(syncState === "ok" ? "Обновлено" : "Нет связи"); return render();
     case "m-cards": return go({ name: "cards" });
     case "m-stories": return go({ name: "stories" });
+    case "m-trainers": if (route && route.name === "numtr") { route = { name: "trainers" }; render(); return window.scrollTo(0, 0); } return go({ name: "trainers" });
     case "save-name": { const v = document.getElementById("nm2").value.trim(); if (v) S.name = v; save(); push(); toast("Сохранено"); return render(); }
   }
 });
