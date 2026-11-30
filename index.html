@@ -52,6 +52,16 @@ body{min-height:100dvh}
 .lang{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .lang.on{background:var(--brand-soft);border-color:transparent;color:var(--brand)}
 #app{position:relative;z-index:1}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mtile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;text-align:left;width:100%}
+.mtile[disabled]{opacity:.5}
+.chal{padding:14px;margin-bottom:10px}
+.chal .row{align-items:flex-start}
+.chal .bar{height:8px}
+.chal.done{border-color:rgba(70,199,131,.5)}
+.who{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+.who .ava{width:26px;height:26px;font-size:12px}
+.who .ava.dim{opacity:.3}
 /* истории */
 .storygrid{display:grid;grid-template-columns:1fr;gap:10px}
 .storytile{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px}
@@ -117,7 +127,7 @@ h2{font-size:18px;margin:22px 0 10px}
 .badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok)}
 .nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .nav[hidden]{display:none}
-.nav button{flex:1;max-width:186px;padding:9px 0 10px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+.nav button{flex:1;max-width:200px;padding:9px 0 10px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
 .nav button .e{width:24px;height:24px}
 .nav button.on{color:var(--brand);font-weight:700}
 .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -223,8 +233,7 @@ h2{font-size:18px;margin:22px 0 10px}
 <div id="app"></div>
 <nav class="nav" id="nav" hidden>
   <button data-tab="learn"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>Путь</button>
-  <button data-tab="cards"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>Карточки</button>
-  <button data-tab="rank"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Рейтинг</button>
+  <button data-tab="menu"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Меню</button>
   <button data-tab="me"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
 </nav>
 
@@ -404,9 +413,12 @@ const store = {
 let S = store.get(); // {id,name,emoji,learned:{id:1},days:{day:xp},srs:{id:{b,due}}}
 if (S && !S.srs) S.srs = {};
 if (S && !S.stories) S.stories = {};
+if (S && !S.log) S.log = {};
+if (S && !S.claimed) S.claimed = {};
 let players = [];    // все игроки с сервера
 let tab = "learn";
 let rankMode = "week";
+let ptab = "rank"; // вкладка в профиле: rank | chal | me
 
 function save() { store.set(S); schedulePush(); }
 function learnedCount(p = S) { return Object.keys(p.learned || {}).filter((k) => BY_ID[k]).length; }
@@ -418,6 +430,8 @@ function streak(days) {
 }
 function activeDays(days) { return Object.values(days || {}).filter((v) => v > 0).length; }
 function addXP(n) { const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; }
+// журнал по дням для испытаний: w — новые слова, r — повторения, u — разделы, s — истории
+function bump(f, n = 1) { const k = dayKey(); S.log = S.log || {}; const d = (S.log[k] = S.log[k] || {}); d[f] = (d[f] || 0) + n; }
 
 /* ================== синхронизация (Supabase) ================== */
 const CFG = window.APP_CONFIG || {};
@@ -436,17 +450,20 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {} }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {} }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
   for (const [k, v] of Object.entries(remote.days)) if (typeof v === "number" && v > (local.days[k] || 0)) local.days[k] = v;
   local.stories = local.stories || {}; for (const k of Object.keys(remote.stories || {})) local.stories[k] = 1;
+  local.claimed = local.claimed || {}; for (const k of Object.keys(remote.claimed || {})) local.claimed[k] = 1;
+  local.log = local.log || {};
+  for (const [day, v] of Object.entries(remote.log || {})) { if (!v || typeof v !== "object") continue; const l = (local.log[day] = local.log[day] || {}); for (const [f, n] of Object.entries(v)) if (typeof n === "number" && n > (l[f] || 0)) l[f] = n; }
   for (const [k, v] of Object.entries(remote.srs)) { const l = local.srs[k]; if (v && typeof v.b === "number" && (!l || v.b > l.b)) local.srs[k] = { b: v.b, due: String(v.due) }; }
 }
 async function pull() {
@@ -486,7 +503,7 @@ async function push() {
     if (S === me) { S.syncedAt = Date.now(); store.set(S); }
   } catch (e) { syncState = "err"; }
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) push(); else if (S) pull().then(() => { if (tab === "rank" && !route) render(); }); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) push(); else if (S) pull().then(() => { if (tab === "me" && !route) render(); }); });
 window.addEventListener("online", () => push());
 
 function allPlayers() { // сервер + я (свежие локальные данные)
@@ -532,15 +549,15 @@ let route = null; // null = вкладка, иначе {name:'unit'|'quiz'|'resu
 function go(r) { route = r; history.pushState({ r: 1 }, ""); render(); window.scrollTo(0, 0); }
 function home() { route = null; render(); window.scrollTo(0, 0); }
 window.addEventListener("popstate", () => { if (route) { route = route.name === "quiz" && route.q && route.q.unit ? { name: "unit", id: route.q.unit } : null; if (route) history.pushState({ r: 1 }, ""); render(); } });
-$nav.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; tab = b.dataset.tab; route = null; if (tab === "rank") pull().then(render); render(); window.scrollTo(0, 0); });
+$nav.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; tab = b.dataset.tab; route = null; if (tab === "me") pull().then(() => { if (tab === "me" && !route) render(); }); render(); window.scrollTo(0, 0); });
 
 /* ================== экраны ================== */
 function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash"));
-  $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && !route));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, story: renderStory }[route.name]();
-  if (tab === "learn") renderLearn(); else if (tab === "cards") renderCards(); else if (tab === "rank") renderRank(); else renderMe();
+  $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc"].includes(route.name))));
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, story: renderStory, cards: renderCards, stories: renderStories }[route.name]();
+  if (tab === "learn") renderLearn(); else if (tab === "menu") renderMenu(); else renderMe();
 }
 
 let ob = { name: "", picking: false };
@@ -579,8 +596,7 @@ function srsGrade(id, ok) {
 /* ---------- главная: роадмап ---------- */
 function unitDone(u) { return u.items.filter((w) => S.learned[w.id]).length; }
 function renderLearn() {
-  const pod = ALL[Math.floor(Date.now() / 864e5) % TOTAL];
-  const n = learnedCount(), wk = weekXP(S.days), st = streak(S.days), due = dueIds().length;
+  const n = learnedCount(), wk = weekXP(S.days), st = streak(S.days);
   const list = allPlayers().map((p) => ({ p, xp: weekXP(p.days) })).sort((a, b) => b.xp - a.xp);
   const myPlace = list.findIndex((x) => x.p.id === S.id) + 1;
   const curUnit = window.UNITS.find((u) => unitDone(u) < u.items.length);
@@ -601,19 +617,10 @@ function renderLearn() {
       <div class="chip"><b>${wk}</b><span>очков за неделю</span></div>
       <div class="chip"><b>${st}</b><span>${plural(st, "день", "дня", "дней")} подряд</span></div>
     </div>
-    <div style="margin-top:14px">${mapCard()}</div>
-    <div class="card pod" style="margin-top:12px">
-      <div class="small" style="opacity:.85">Фраза дня</div>
-      <div class="kz">${esc(pod.kz)}</div><div class="tr">${esc(pod.tr)}</div><div class="ru">${esc(pod.ru)}</div>
-    </div>
     ${list.length > 1 ? `<button class="card row marathon" data-tab2="rank" style="margin-top:12px;width:100%;text-align:left"><div class="round-ic" style="background:transparent;color:var(--gold)">${ic("flag")}</div><div class="grow"><b>Марафон недели</b><div class="small muted">Ты на ${myPlace} месте из ${list.length} · лидер: ${esc(list[0].p.name)} (${list[0].xp})</div></div><span>›</span></button>` : ""}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
-      ${curUnit ? `<button class="btn" data-unit="${curUnit.id}">Продолжить</button>` : `<button class="btn" disabled>Всё пройдено</button>`}
-      <button class="btn ghost" data-tab2="cards">Карточки${due ? ` (${due})` : ""}</button>
+    <div style="margin-top:14px">
+      ${curUnit ? `<button class="btn" data-unit="${curUnit.id}">Продолжить: ${esc(curUnit.title)}</button>` : `<button class="btn" disabled>Всё пройдено</button>`}
     </div>
-    <button class="card abclink" data-act="abc"><span class="letters">Әә Ғғ Ққ</span><div class="grow"><b>Алфавит</b><div class="small muted">42 буквы, 9 из них казахские</div></div><span>›</span></button>
-    <h2>Истории</h2>
-    <div class="storygrid">${window.STORIES.map((st) => `<button class="card storytile" data-story="${st.id}"><div class="mono">${esc(initials(st.name))}</div><div class="grow"><b>${esc(st.name)}</b> <span class="small muted">${esc(st.years)}</span><div class="small muted">${esc(st.about)}</div></div>${S.stories && S.stories[st.id] ? `<span class="badge">✓</span>` : `<span class="small muted">›</span>`}</button>`).join("")}</div>
     <h2>Роадмап</h2>
     ${blocks}
     <p class="small muted center" style="margin-top:18px">Очки: новое слово +10 · карточка +3 · раздел +20 · без ошибок +10</p>`;
@@ -733,6 +740,36 @@ addEventListener("scroll", () => { if (!storyTick) storyTick = requestAnimationF
   document.addEventListener("contextmenu", (e) => { if (e.target.closest(".w")) e.preventDefault(); });
 })();
 
+/* ---------- меню: карточки, истории, алфавит, повторение ---------- */
+const storyTile = (st) => `<button class="card storytile" data-story="${st.id}"><div class="mono">${esc(initials(st.name))}</div><div class="grow"><b>${esc(st.name)}</b> <span class="small muted">${esc(st.years)}</span><div class="small muted">${esc(st.about)}</div></div>${S.stories && S.stories[st.id] ? `<span class="badge">✓</span>` : `<span class="small muted">›</span>`}</button>`;
+function renderMenu() {
+  const pod = ALL[Math.floor(Date.now() / 864e5) % TOTAL], due = dueIds().length, n = learnedCount();
+  const read = window.STORIES.filter((st) => S.stories[st.id]).length;
+  const tile = (act, icon, title, sub, dis) => `<button class="card mtile" data-act="${act}" ${dis ? "disabled" : ""}><div class="round-ic">${icon}</div><b>${title}</b><span class="small muted">${sub}</span></button>`;
+  $app.innerHTML = `
+    <h1>Меню</h1>
+    <div class="card pod" style="margin-top:12px">
+      <div class="small" style="opacity:.85">Фраза дня</div>
+      <div class="kz">${esc(pod.kz)}</div><div class="tr">${esc(pod.tr)}</div><div class="ru">${esc(pod.ru)}</div>
+    </div>
+    <div class="mgrid">
+      ${tile("m-cards", ic("cards"), "Карточки", due ? `${due} ждут повторения` : "как в Anki")}
+      ${tile("m-stories", ic("book"), "Истории", `${read} из ${window.STORIES.length} прочитано`)}
+      ${tile("abc", `<span style="font-weight:800;font-size:15px">Әә</span>`, "Алфавит", "42 буквы")}
+      ${tile("review", ic("repeat"), "Повторение", n < 4 ? "выучи хотя бы 4 слова" : "10 слов вперемешку", n < 4)}
+    </div>
+    <h2>Истории</h2>
+    <div class="storygrid">${window.STORIES.map(storyTile).join("")}</div>
+    <h2>Языки</h2>
+    ${mapCard()}`;
+}
+function renderStories() {
+  $app.innerHTML = `
+    <div class="top"><button class="back" data-act="home">←</button><h1>Истории</h1></div>
+    <p class="muted" style="margin-top:0">Жизнь известных людей простым языком. Зажми слово — увидишь перевод, карта покажет, где всё происходило.</p>
+    <div class="storygrid">${window.STORIES.map(storyTile).join("")}</div>`;
+}
+
 /* ---------- карточки ---------- */
 function renderCards() {
   const due = dueIds();
@@ -741,7 +778,7 @@ function renderCards() {
     return `<button class="card deck" data-flashblock="${b.id}"><div class="round-ic" style="font-weight:800;font-size:18px">${window.BLOCKS.indexOf(b) + 1}</div><div class="grow"><b>${esc(b.title)}</b><div class="small muted">${fresh ? `${fresh} ${plural(fresh, "новая карточка", "новые карточки", "новых карточек")}` : "все слова выучены — можно освежить"}</div></div><span>›</span></button>`;
   }).join("");
   $app.innerHTML = `
-    <h1>Карточки</h1>
+    <div class="top"><button class="back" data-act="home">←</button><h1>Карточки</h1></div>
     <p class="muted" style="margin-top:2px">Как в Anki: спереди слово на казахском, сзади — все переводы и примеры. Честно отвечай «помню» или «не помню».</p>
     <div class="card" style="margin-top:12px">
       <div class="row"><div class="round-ic">${ic("repeat")}</div><div class="grow"><b>Повторение на сегодня</b><div class="small muted">${due.length ? `${due.length} ${plural(due.length, "карточка ждёт", "карточки ждут", "карточек ждут")} тебя` : "На сегодня всё повторено"}</div></div></div>
@@ -786,13 +823,14 @@ function gradeFlash(ok) {
   srsGrade(id, ok);
   if (ok) {
     f.good++;
-    if (!S.learned[id]) { S.learned[id] = 1; addXP(10); f.xp += 10; f.newly++; }
+    if (!S.learned[id]) { S.learned[id] = 1; addXP(10); bump("w"); f.xp += 10; f.newly++; }
     else if (!f.seen[id]) { addXP(3); f.xp += 3; }
   } else {
     f.again++;
     if (!f.seen[id]) { addXP(1); f.xp += 1; }
     f.deck.push(id); // покажем ещё раз в конце
   }
+  if (!f.seen[id]) bump("r");
   f.seen[id] = 1;
   save();
   f.i++; f.flipped = false; renderFlash(); window.scrollTo(0, 0);
@@ -804,7 +842,7 @@ function finishFlash() {
     <h1 class="center">Жарайсың!</h1>
     <p class="center muted">Помню: ${f.good} · Повторить ещё: ${f.again}${f.newly ? ` · Новых слов: ${f.newly}` : ""}</p>
     <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${f.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
-    <button class="btn" data-tab2="cards">К карточкам</button><div style="height:10px"></div>
+    <button class="btn" data-act="m-cards">К карточкам</button><div style="height:10px"></div>
     <button class="btn ghost" data-tab2="learn">На главную</button>`;
   $nav.hidden = false;
 }
@@ -843,8 +881,8 @@ function answer(id) {
   const ok = id === cur.w.id;
   if (ok) {
     if (q.firstTry[cur.w.id] === undefined) q.firstTry[cur.w.id] = true;
-    if (!S.learned[cur.w.id]) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); q.xp += 10; q.newly++; }
-    else if (q.review || q.firstTry[cur.w.id]) { addXP(3); q.xp += 3; }
+    if (!S.learned[cur.w.id]) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); bump("w"); q.xp += 10; q.newly++; }
+    else if (q.review || q.firstTry[cur.w.id]) { addXP(3); bump("r"); q.xp += 3; }
     save();
     if (kkVoice) speak(cur.w.kz);
   } else {
@@ -856,7 +894,7 @@ function answer(id) {
 function finishQuiz() {
   const q = route.q;
   let bonus = 0;
-  if (!q.review) { bonus = 20 + (q.mistakes === 0 ? 10 : 0); addXP(bonus); q.xp += bonus; save(); }
+  if (!q.review) { bonus = 20 + (q.mistakes === 0 ? 10 : 0); addXP(bonus); bump("u"); q.xp += bonus; save(); }
   else { bonus = q.mistakes === 0 ? 10 : 0; if (bonus) { addXP(bonus); q.xp += bonus; save(); } }
   push();
   route = { name: "result", q }; render();
@@ -875,7 +913,7 @@ function renderResult() {
 }
 
 /* ---------- рейтинг ---------- */
-function renderRank() {
+function rankHtml() {
   const list = allPlayers(), hof = hallOfFame(list), wk = weekKey();
   const daysLeft = 7 - ((new Date().getDay() + 6) % 7) - 1;
   const val = (p) => rankMode === "week" ? weekXP(p.days) : rankMode === "all" ? totalXP(p.days) : learnedCount(p);
@@ -883,9 +921,8 @@ function renderRank() {
   const sorted = list.map((p) => ({ p, v: val(p) })).sort((a, b) => b.v - a.v);
   const medal = (i, v) => `<div class="place ${v > 0 && i < 3 ? "p" + (i + 1) : ""}">${i + 1}</div>`;
   const spark = (p) => { let h = ""; const st = parseDay(wk); const vals = [...Array(7)].map((_, i) => p.days[dayKey(addDays(st, i))] || 0); const mx = Math.max(30, ...vals); vals.forEach((v) => (h += `<i class="${v ? "" : "z"}" style="height:${v ? Math.max(4, (v / mx) * 22) : 2}px"></i>`)); return `<div class="spark" title="Пн–Вс">${h}</div>`; };
-  $app.innerHTML = `
-    <h1>Рейтинг семьи</h1>
-    <div class="card marathon" style="margin-top:10px">
+  return `
+    <div class="card marathon" style="margin-top:4px">
       <div class="row"><div class="round-ic" style="background:transparent;color:var(--gold)">${ic("flag")}</div><div class="grow"><b>Марафон: ${weekLabel(wk)}</b><div class="small muted">${daysLeft ? `До финиша ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}` : "Сегодня финиш — последний рывок!"} · победитель получает кубок</div></div></div>
     </div>
     <div class="tabs">
@@ -906,17 +943,71 @@ function renderRank() {
     <div class="card small" style="display:grid;gap:6px"><div>Новое слово — <b>+10</b>, карточка или повторение — <b>+3</b></div><div>Пройденный раздел — <b>+20</b>, без ошибок — ещё <b>+10</b></div><div>Каждую неделю (пн–вс) — новый марафон. Кто наберёт больше очков к воскресенью, получает кубок; 2-е и 3-е места тоже попадают в зал славы.</div><div>Серия — сколько дней подряд ты занимался.</div></div>`;
 }
 
-/* ---------- профиль ---------- */
+/* ---------- испытания недели и месяца ---------- */
+// Одинаковые для всей семьи: набор выбирается по номеру недели или месяца.
+const CHAL_WEEK = [
+  { id: "w30", title: "Выучи 30 новых слов", m: "w", goal: 30 },
+  { id: "d5", title: "Занимайся 5 дней из 7", m: "days", goal: 5 },
+  { id: "r60", title: "Повтори 60 карточек", m: "r", goal: 60 },
+  { id: "u3", title: "Пройди 3 раздела", m: "u", goal: 3 },
+  { id: "x400", title: "Набери 400 очков", m: "xp", goal: 400 },
+  { id: "w15", title: "Выучи 15 новых слов", m: "w", goal: 15 },
+  { id: "r100", title: "Повтори 100 карточек", m: "r", goal: 100 },
+];
+const CHAL_MONTH = [
+  { id: "mw100", title: "Выучи 100 новых слов", m: "w", goal: 100 },
+  { id: "md20", title: "Занимайся 20 дней", m: "days", goal: 20 },
+  { id: "mx2000", title: "Набери 2000 очков", m: "xp", goal: 2000 },
+  { id: "mr250", title: "Повтори 250 карточек", m: "r", goal: 250 },
+  { id: "ms14", title: "Серия 14 дней подряд", m: "streak", goal: 14 },
+  { id: "mu10", title: "Пройди 10 разделов", m: "u", goal: 10 },
+];
+const REWARD = { week: 50, month: 150 };
+function periods() {
+  const now = new Date(), wk = weekKey(now), ws = parseDay(wk);
+  const ms = new Date(now.getFullYear(), now.getMonth(), 1), me = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const wIdx = Math.round(ws.getTime() / (7 * 864e5)), mIdx = now.getFullYear() * 12 + now.getMonth();
+  const pick = (pool, idx, n) => [...Array(n)].map((_, i) => pool[(idx * n + i * 2) % pool.length]).filter((c, i, a) => a.indexOf(c) === i);
+  return [
+    { kind: "week", key: wk, title: "Испытания недели", label: weekLabel(wk), from: ws, to: addDays(ws, 6), list: pick(CHAL_WEEK, wIdx, 3) },
+    { kind: "month", key: `${ms.getFullYear()}-${pad(ms.getMonth() + 1)}`, title: "Испытания месяца", label: `${["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"][ms.getMonth()]}`, from: ms, to: me, list: pick(CHAL_MONTH, mIdx, 3) },
+  ];
+}
+function progressOf(p, ch, per) {
+  let sum = 0, run = 0, best = 0;
+  for (let d = new Date(per.from); d <= per.to; d = addDays(d, 1)) {
+    const k = dayKey(d), xp = (p.days || {})[k] || 0, lg = (p.log || {})[k] || {};
+    if (ch.m === "days") sum += xp > 0 ? 1 : 0;
+    else if (ch.m === "xp") sum += xp;
+    else if (ch.m === "streak") { run = xp > 0 ? run + 1 : 0; best = Math.max(best, run); }
+    else sum += lg[ch.m] || 0;
+  }
+  return Math.min(ch.m === "streak" ? best : sum, ch.goal);
+}
+function chalHtml() {
+  const fam = allPlayers();
+  return periods().map((per) => {
+    const left = Math.round((per.to - new Date(new Date().toDateString())) / 864e5);
+    return `<h2 style="margin-top:14px">${per.title} <span class="small muted">· ${esc(per.label)} · осталось ${left + 1} ${plural(left + 1, "день", "дня", "дней")}</span></h2>
+      ${per.list.map((ch) => {
+        const mine = progressOf(S, ch, per), done = mine >= ch.goal, key = `${ch.id}@${per.key}`, got = S.claimed[key];
+        const who = fam.map((p) => ({ p, ok: progressOf(p, ch, per) >= ch.goal }));
+        return `<div class="card chal ${done ? "done" : ""}"><div class="row"><div class="round-ic" style="${done ? "background:var(--ok-soft);color:var(--ok)" : ""}">${ic(done ? "check" : ch.m === "days" || ch.m === "streak" ? "flame" : ch.m === "xp" ? "star" : ch.m === "r" ? "repeat" : "book")}</div>
+          <div class="grow"><b>${esc(ch.title)}</b><div class="small muted">${mine} из ${ch.goal} · награда +${REWARD[per.kind]}</div><div class="bar"><i style="width:${(mine / ch.goal) * 100}%"></i></div>
+          ${fam.length > 1 ? `<div class="who">${who.map((x) => ava(x.p, "").replace('class="ava"', `class="ava ${x.ok ? "" : "dim"}" title="${esc(x.p.name)}"`)).join("")}</div>` : ""}</div></div>
+          ${done && !got ? `<button class="btn" style="margin-top:10px" data-claim="${key}" data-reward="${REWARD[per.kind]}">Забрать +${REWARD[per.kind]}</button>` : got ? `<div class="small" style="margin-top:8px;color:var(--ok)">Награда получена</div>` : ""}</div>`;
+      }).join("")}`;
+  }).join("") + `<p class="small muted center" style="margin-top:14px">Испытания одинаковые для всей семьи. Кружки показывают, кто уже справился. Награда добавляется к очкам марафона.</p>`;
+}
+
+/* ---------- профиль: рейтинг, испытания, я ---------- */
 function renderMe() {
   const hof = hallOfFame(allPlayers()), c = cupsOf(S.id, hof);
-  const me = { ...S }, ach = achievements(me, c);
-  $app.innerHTML = `
-    <div class="center">${ava(S, "width:84px;height:84px;font-size:38px;margin:10px auto 8px")}<h1>${esc(S.name)}</h1></div>
-    <div class="chips">
-      <div class="chip"><b>${learnedCount()}</b><span>слов</span></div>
-      <div class="chip"><b>${totalXP(S.days)}</b><span>очков всего</span></div>
+  const ach = achievements({ ...S }, c);
+  const open = periods().reduce((n, per) => n + per.list.filter((ch) => progressOf(S, ch, per) >= ch.goal && !S.claimed[`${ch.id}@${per.key}`]).length, 0);
+  const meHtml = `
+    <div class="chips" style="margin-top:4px">
       <div class="chip"><b>${activeDays(S.days)}</b><span>дней занятий</span></div>
-      <div class="chip"><b>${streak(S.days)}</b><span>серия сейчас</span></div>
       <div class="chip"><b>${bestStreak(S.days)}</b><span>лучшая серия</span></div>
       <div class="chip"><b>${c.gold}·${c.silver}·${c.bronze}</b><span>места 1·2·3</span></div>
     </div>
@@ -929,6 +1020,14 @@ function renderMe() {
     </div>
     <p class="small muted center" style="margin-top:16px">Синхронизация: ${{ off: "выключена (рейтинг только на этом телефоне)", ok: "✓ работает", err: "нет связи, отправим позже", "…": "…" }[syncState]}<br>${kkVoice ? "Казахский голос найден" : "Казахского голоса в телефоне нет — ориентируйся на подсказки произношения"}</p>
     ${ONLINE ? `<p class="center"><button class="linkbtn small" data-act="admin">${ic("settings")} Управление участниками</button></p>` : ""}`;
+  $app.innerHTML = `
+    <div class="row" style="margin:6px 0 4px">${ava(S, "width:64px;height:64px;font-size:28px")}<div class="grow"><h1 style="margin:0">${esc(S.name)}</h1><div class="small muted">слов: ${learnedCount()} · очков: ${totalXP(S.days)} · серия: ${streak(S.days)}</div></div></div>
+    <div class="tabs">
+      <button data-ptab="rank" class="${ptab === "rank" ? "on" : ""}">Рейтинг</button>
+      <button data-ptab="chal" class="${ptab === "chal" ? "on" : ""}">Испытания${open ? ` · ${open}` : ""}</button>
+      <button data-ptab="me" class="${ptab === "me" ? "on" : ""}">Я</button>
+    </div>
+    ${ptab === "rank" ? rankHtml() : ptab === "chal" ? chalHtml() : meHtml}`;
 }
 
 /* ---------- админка ---------- */
@@ -955,13 +1054,15 @@ function renderAdmin() {
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   const d = t.dataset;
-  if (d.pick) { const p = players.find((x) => x.id === d.pick); if (!p) return; S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) } }; store.set(S); ob.picking = false; toast(`С возвращением, ${p.name}!`); return render(); }
+  if (d.pick) { const p = players.find((x) => x.id === d.pick); if (!p) return; S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) } }; store.set(S); ob.picking = false; toast(`С возвращением, ${p.name}!`); return render(); }
   if (d.unit) return go({ name: "unit", id: d.unit });
   if (d.quiz) { const u = window.UNITS.find((x) => x.id === d.quiz); return startQuiz(u.items, { unit: u.id }); }
   if (d.ans) return answer(d.ans);
   if (d.say) return speak(BY_ID[d.say].kz);
-  if (d.rank) { rankMode = d.rank; return renderRank(); }
-  if (d.tab2) { tab = d.tab2; route = null; if (tab === "rank") pull().then(render); render(); return window.scrollTo(0, 0); }
+  if (d.rank) { rankMode = d.rank; return render(); }
+  if (d.ptab) { ptab = d.ptab; return render(); }
+  if (d.claim) { if (!S.claimed[d.claim]) { S.claimed[d.claim] = 1; addXP(+d.reward); save(); push(); toast(`Испытание выполнено! +${d.reward}`); } return render(); }
+  if (d.tab2) { if (d.tab2 === "rank") { tab = "me"; ptab = "rank"; pull().then(() => !route && render()); } else tab = d.tab2; route = null; render(); return window.scrollTo(0, 0); }
   if (d.grade) return gradeFlash(d.grade === "1");
   if (d.story) return go({ name: "story", id: d.story, active: 0 });
   if (d.tr) { const el = document.getElementById("tr" + d.tr); el.hidden = !el.hidden; t.textContent = el.hidden ? "Перевод абзаца" : "Скрыть перевод"; return; }
@@ -992,7 +1093,7 @@ document.addEventListener("click", async (e) => {
     case "ob-go": {
       const name = (ob.name || "").trim();
       if (!name) { toast("Напиши своё имя"); return document.getElementById("nm").focus(); }
-      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: "", learned: {}, days: {}, srs: {}, stories: {} };
+      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: "", learned: {}, days: {}, srs: {}, stories: {}, log: {}, claimed: {} };
       save(); push(); tab = "learn"; render(); return go({ name: "unit", id: window.UNITS[0].id });
     }
     case "ob-pick": ob.picking = true; renderOnboarding(); await pull(); return renderOnboarding();
@@ -1011,7 +1112,7 @@ document.addEventListener("click", async (e) => {
     case "abc": return go({ name: "abc" });
     case "story-done": {
       const st = window.STORIES.find((x) => x.id === route.id);
-      if (!S.stories[st.id]) { S.stories[st.id] = 1; addXP(15); save(); push(); toast("Керемет! +15 к марафону"); }
+      if (!S.stories[st.id]) { S.stories[st.id] = 1; addXP(15); bump("s"); save(); push(); toast("Керемет! +15 к марафону"); }
       return history.back();
     }
     case "admin-login": {
@@ -1022,8 +1123,10 @@ document.addEventListener("click", async (e) => {
       return;
     }
     case "admin-logout": adminPin = null; return history.back();
-    case "refresh": await pull(); toast(syncState === "ok" ? "Обновлено" : "Нет связи"); return renderRank();
-    case "save-name": { const v = document.getElementById("nm2").value.trim(); if (v) S.name = v; save(); push(); toast("Сохранено"); return renderMe(); }
+    case "refresh": await pull(); toast(syncState === "ok" ? "Обновлено" : "Нет связи"); return render();
+    case "m-cards": return go({ name: "cards" });
+    case "m-stories": return go({ name: "stories" });
+    case "save-name": { const v = document.getElementById("nm2").value.trim(); if (v) S.name = v; save(); push(); toast("Сохранено"); return render(); }
   }
 });
 

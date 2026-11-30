@@ -39,7 +39,7 @@ uniform float uAlt;
 uniform vec3 uSun;   // где солнце видно
 uniform vec3 uLight; // откуда оно светит на поверхность
 uniform vec2 uSunPx;
-uniform float uSunVis, uRot, uTime, uRays;
+uniform float uSunVis, uRot, uTime, uRays, uFine;
 uniform mat3 uGeo;   // из координат камеры в географические
 uniform sampler2D uDay, uClouds, uNight, uWater;
 out vec4 outColor;
@@ -100,8 +100,10 @@ void main() {
   float fine = 1.0 - smoothstep(0.0006, 0.003, length(fwidth(P)));
   float cd = textureGrad(uClouds, uv + drift, dx, dy).r;
   float cd2 = textureGrad(uClouds, geoUV(P2) + drift, dx, dy).r;
-  cd += (detail(P) - 0.5) * 0.34 * smoothstep(0.04, 0.45, cd) * fine;
-  cd2 += (detail(P2) - 0.5) * 0.34 * smoothstep(0.04, 0.45, cd2) * fine;
+  if (uFine > 0.0) {
+    cd += (detail(P) - 0.5) * 0.34 * smoothstep(0.04, 0.45, cd) * fine;
+    cd2 += (detail(P2) - 0.5) * 0.34 * smoothstep(0.04, 0.45, cd2) * fine;
+  }
   float cloud = smoothstep(0.2, 0.8, cd);
   float relief = clamp((cd - cd2) * 6.0 + 0.55, 0.0, 1.4);
   float shadow = 1.0 - 0.32 * smoothstep(0.25, 0.75, cd2) * (1.0 - cloud);
@@ -266,7 +268,7 @@ void main() {
     return b < 0 && m < 1.035;
   }
   function resize() {
-    dpr = Math.min(devicePixelRatio || 1, 1.5);
+    dpr = Math.min(devicePixelRatio || 1, QUALITY[level].dpr);
     W = host.clientWidth; H = host.clientHeight;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -275,11 +277,30 @@ void main() {
     dispatchEvent(new Event("earth:layout"));
   }
 
+  // Качество подстраивается под устройство: если кадры идут медленно, снижаем чёткость
+  // и убираем мелкие детали облаков. Не помогло и на самой низкой ступени — оставляем картинку.
+  const QUALITY = [{ dpr: 1.5, fine: 1 }, { dpr: 1, fine: 1 }, { dpr: 0.75, fine: 0 }, { dpr: 0.5, fine: 0 }];
+  let level = 0, samples = [], prevFrame = 0, stopped = false;
+  function measure(now) {
+    if (prevFrame && now - prevFrame < 1000) samples.push(now - prevFrame);
+    prevFrame = now;
+    if (samples.length < 12) return;
+    const med = samples.sort((a, b) => a - b)[samples.length >> 1];
+    samples = [];
+    if (med <= 48) return;
+    if (level < QUALITY.length - 1) { level++; resize(); return; }
+    if (med > 90) { // даже самое простое качество не тянет: выключаем живую Землю
+      stopped = true; canvas.remove(); document.getElementById("scene").classList.remove("gl-on");
+      window.earthHit = null; dispatchEvent(new Event("earth:layout"));
+    }
+  }
   let rotation = 0, lastT = 0, lastDraw = 0, shown = false;
   function draw(now) {
+    if (stopped) return;
     requestAnimationFrame(draw);
     if (document.hidden) { lastT = now; return; }
     if (now - lastDraw < 33) return; // 30 кадров в секунду хватает
+    measure(now);
     const dt = lastT ? Math.min(now - lastT, 100) / 1000 : 0; lastT = now; lastDraw = now;
     rotation += SPIN * dt;
     mouse.sx += (mouse.x - mouse.sx) * 0.06; mouse.sy += (mouse.y - mouse.sy) * 0.06;
@@ -296,6 +317,7 @@ void main() {
     gl.uniform1f(U.uRot, rotation % (Math.PI * 2));
     gl.uniform1f(U.uTime, t % 20000);
     gl.uniform1f(U.uRays, frame.v.rays);
+    gl.uniform1f(U.uFine, QUALITY[level].fine);
     gl.uniformMatrix3fv(U.uGeo, false, GEO_M);
     gl.uniform1i(U.uDay, 0); gl.uniform1i(U.uClouds, 1); gl.uniform1i(U.uNight, 2); gl.uniform1i(U.uWater, 3);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
