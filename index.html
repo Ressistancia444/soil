@@ -284,6 +284,7 @@ h2{font-size:18px;margin:22px 0 10px}
 <script src="stories.js"></script>
 <script src="dialogs.js"></script>
 <script src="trainers.js" defer></script>
+<script src="duels.js" defer></script>
 <script>
 "use strict";
 /* ================== утилиты ================== */
@@ -560,12 +561,12 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss), pin: S.pin || null }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss), pin: S.pin || null, ...(typeof duelPrune === "function" ? { duels: duelPrune(S.duels), duelRes: duelPrune(S.duelRes) } : {}) }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), pin: d.pin && typeof d.pin === "object" ? d.pin : null, updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), pin: d.pin && typeof d.pin === "object" ? d.pin : null, duels: obj(d.duels), duelRes: obj(d.duelRes), updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
@@ -577,6 +578,10 @@ function mergeInto(local, remote) { // если один человек игра
   if (rp && rp.reset && (!local.pin || (local.pin.at || 0) < rp.reset)) local.pin = null;
   else if (rp && rp.h && (!local.pin || (rp.at || 0) > (local.pin.at || 0))) local.pin = { h: rp.h, s: rp.s, at: rp.at };
   local.rv = Object.assign(todayOnly(remote.rv), todayOnly(local.rv)); local.miss = Object.assign(todayOnly(remote.miss), todayOnly(local.miss));
+  // дуэли: вызовы объединяем, результат берём самый продвинутый
+  local.duels = Object.assign({}, remote.duels || {}, local.duels || {});
+  local.duelRes = local.duelRes || {};
+  for (const [k, v] of Object.entries(remote.duelRes || {})) { const l = local.duelRes[k]; if (v && typeof v === "object" && (!l || (v.n || 0) > (l.n || 0) || (v.done && !l.done))) local.duelRes[k] = v; }
   local.log = local.log || {};
   for (const [day, v] of Object.entries(remote.log || {})) { if (!v || typeof v !== "object") continue; const l = (local.log[day] = local.log[day] || {}); for (const [f, n] of Object.entries(v)) if (typeof n === "number" && n > (l[f] || 0)) l[f] = n; }
   for (const [k, v] of Object.entries(remote.srs)) { const l = local.srs[k]; if (v && typeof v.b === "number" && (!l || v.b > l.b)) local.srs[k] = { b: v.b, due: String(v.due) }; }
@@ -637,7 +642,7 @@ function keepOldDaysFromServer() {
   store.set(S);
 }
 // подтягиваем прогресс с других устройств: при возврате в приложение и раз в минуту
-const progressSig = () => (S ? Object.keys(S.learned).length + "|" + JSON.stringify(S.days) + "|" + Object.keys(S.claimed || {}).length + "|" + Object.keys(S.stories || {}).length : "");
+const progressSig = () => (S ? Object.keys(S.learned).length + "|" + JSON.stringify(S.days) + "|" + Object.keys(S.claimed || {}).length + "|" + Object.keys(S.stories || {}).length + "|" + (typeof duelIncoming === "function" ? duelIncoming() : 0) : "");
 async function refresh() {
   if (!S || refresh.busy) return;
   refresh.busy = 1;
@@ -740,9 +745,9 @@ function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   // у профиля ещё нет пароля — сначала просим его придумать
   if (ONLINE && PIN_OK && !(S.pin && S.pin.h)) { $nav.hidden = true; return renderSetPin(true); }
-  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build" || route.name === "numtr"));
+  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build" || route.name === "numtr" || route.name === "duel"));
   $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc", "trainers"].includes(route.name))));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, pin: () => renderSetPin(false), story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories, trainers: () => renderTrainers(), numtr: () => renderNumTr() }[route.name]();
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, pin: () => renderSetPin(false), story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories, trainers: () => renderTrainers(), numtr: () => renderNumTr(), duel: () => renderDuelPlay() }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "menu") renderMenu(); else renderMe();
 }
 
@@ -827,6 +832,7 @@ function renderLearn() {
       <div class="chip"><b>${wk}</b><span>очков за неделю</span></div>
       <div class="chip"><b>${st}</b><span>${plural(st, "день", "дня", "дней")} подряд</span></div>
     </div>
+    ${typeof duelIncoming === "function" && duelIncoming() ? `<button class="card row" data-tab2="duel" style="margin-top:12px;width:100%;text-align:left;border-color:var(--brand)"><div class="round-ic">${ic("swords")}</div><div class="grow"><b>Тебя вызвали на дуэль</b><div class="small muted">${duelIncoming() === 1 ? "Один вызов ждёт ответа" : `Вызовов: ${duelIncoming()}`} · нажми, чтобы сыграть</div></div></button>` : ""}
     ${list.length > 1 ? `<button class="card row marathon" data-tab2="rank" style="margin-top:12px;width:100%;text-align:left"><div class="round-ic" style="background:transparent;color:var(--gold)">${ic("flag")}</div><div class="grow"><b>Марафон недели</b><div class="small muted">Ты на ${myPlace} месте из ${list.length} · лидер: ${esc(list[0].p.name)} (${list[0].xp})</div></div><span>›</span></button>` : ""}
     <div style="margin-top:14px">
       ${curUnit ? `<button class="btn" data-unit="${curUnit.id}">Продолжить: ${esc(curUnit.title)}</button>` : `<button class="btn" disabled>Всё пройдено</button>`}
@@ -1401,9 +1407,10 @@ function renderMe() {
     <div class="tabs">
       <button data-ptab="rank" class="${ptab === "rank" ? "on" : ""}">Рейтинг</button>
       <button data-ptab="chal" class="${ptab === "chal" ? "on" : ""}">Испытания${open ? ` · ${open}` : ""}</button>
+      <button data-ptab="duel" class="${ptab === "duel" ? "on" : ""}">Дуэли${duelIncoming() ? ` · ${duelIncoming()}` : ""}</button>
       <button data-ptab="me" class="${ptab === "me" ? "on" : ""}">Я</button>
     </div>
-    ${ptab === "rank" ? rankHtml() : ptab === "chal" ? chalHtml() : meHtml}`;
+    ${ptab === "rank" ? rankHtml() : ptab === "chal" ? chalHtml() : ptab === "duel" ? duelsHtml() : meHtml}`;
 }
 
 /* ---------- админка ---------- */
@@ -1427,7 +1434,7 @@ function renderAdmin() {
 }
 
 function restoreProfile(p) {
-  S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) }, pin: p.pin && p.pin.h ? p.pin : null }; store.set(S); ob.picking = false; ob.pickId = null; toast(`С возвращением, ${p.name}!`); render();
+  S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) }, duels: { ...(p.duels || {}) }, duelRes: { ...(p.duelRes || {}) }, pin: p.pin && p.pin.h ? p.pin : null }; store.set(S); ob.picking = false; ob.pickId = null; toast(`С возвращением, ${p.name}!`); render();
 }
 
 /* ================== клики ================== */
@@ -1438,7 +1445,7 @@ document.addEventListener("click", async (e) => {
   if (d.pinreset) {
     const p = players.find((x) => x.id === d.pinreset); if (!p || !confirm(`Сбросить пароль для «${p.name}»? При следующем входе он придумает новый.`)) return;
     try {
-      const data = { learned: Object.keys(p.learned), days: p.days, srs: p.srs, stories: p.stories || {}, log: p.log || {}, claimed: p.claimed || {}, rv: {}, miss: {}, pin: { reset: Date.now() } };
+      const data = { learned: Object.keys(p.learned), days: p.days, srs: p.srs, stories: p.stories || {}, log: p.log || {}, claimed: p.claimed || {}, rv: {}, miss: {}, duels: p.duels || {}, duelRes: p.duelRes || {}, pin: { reset: Date.now() } };
       const r = await fetch(API() + "?id=eq." + encodeURIComponent(p.id), { method: "PATCH", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify({ data }) });
       if (!r.ok) throw new Error(r.status);
       toast("Пароль сброшен");
@@ -1452,7 +1459,7 @@ document.addEventListener("click", async (e) => {
   if (d.rank) { rankMode = d.rank; return render(); }
   if (d.ptab) { ptab = d.ptab; return render(); }
   if (d.claim) { if (!S.claimed[d.claim]) { S.claimed[d.claim] = 1; addXP(+d.reward); save(); push(); toast(`Испытание выполнено! +${d.reward}`); } return render(); }
-  if (d.tab2) { if (d.tab2 === "rank") { tab = "me"; ptab = "rank"; pull().then(() => !route && render()); } else tab = d.tab2; route = null; render(); return window.scrollTo(0, 0); }
+  if (d.tab2) { if (d.tab2 === "rank" || d.tab2 === "duel") { tab = "me"; ptab = d.tab2; pull().then(() => !route && render()); } else tab = d.tab2; route = null; render(); return window.scrollTo(0, 0); }
   if (d.grade) return gradeFlash(d.grade === "1");
   if (d.fcheck !== undefined && route && route.check) { const o = route.check.opts[+d.fcheck]; if (!o.ok) toast("Не угадал(а) — слово вернётся в конце"); return flashResult(o.ok); }
   if (d.story) return go({ name: "story", id: d.story, active: 0 });
