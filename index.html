@@ -623,7 +623,7 @@ function renderLearn() {
     </div>
     <h2>Роадмап</h2>
     ${blocks}
-    <p class="small muted center" style="margin-top:18px">Очки: новое слово +10 · карточка +3 · раздел +20 · без ошибок +10</p>`;
+    <p class="small muted center" style="margin-top:18px">Очки: новое слово с первой попытки +10 · карточка +3 · раздел выучен +20 · без ошибок +10</p>`;
 }
 
 function renderUnit() {
@@ -820,13 +820,16 @@ ${!f.flipped ? `      <div class="face front card">
 }
 function gradeFlash(ok) {
   const f = route, id = f.deck[f.i];
-  srsGrade(id, ok);
+  f.failed = f.failed || {};
   if (ok) {
     f.good++;
-    if (!S.learned[id]) { S.learned[id] = 1; addXP(10); bump("w"); f.xp += 10; f.newly++; }
-    else if (!f.seen[id]) { addXP(3); f.xp += 3; }
+    if (f.failed[id]) { /* в этой сессии уже было «не помню»: без очков, слово не засчитываем */ }
+    else if (!S.learned[id]) { S.learned[id] = 1; srsGrade(id, true); addXP(10); bump("w"); f.xp += 10; f.newly++; }
+    else if (!f.seen[id]) { srsGrade(id, true); addXP(3); f.xp += 3; }
   } else {
     f.again++;
+    if (!f.failed[id] && S.learned[id]) srsGrade(id, false);
+    f.failed[id] = 1;
     if (!f.seen[id]) { addXP(1); f.xp += 1; }
     f.deck.push(id); // покажем ещё раз в конце
   }
@@ -849,7 +852,8 @@ function finishFlash() {
 
 /* ---------- проверка ---------- */
 function startQuiz(items, opts) {
-  const q = { items: shuffle(items).map((w) => ({ w, dir: Math.random() < 0.5 ? "kz" : "ru" })), i: 0, mistakes: 0, newly: 0, xp: 0, answered: null, firstTry: {}, ...opts };
+  const u = opts.unit && window.UNITS.find((x) => x.id === opts.unit);
+  const q = { items: shuffle(items).map((w) => ({ w, dir: Math.random() < 0.5 ? "kz" : "ru" })), i: 0, mistakes: 0, newly: 0, missed: 0, xp: 0, answered: null, firstTry: {}, unitWasDone: u ? unitDone(u) === u.items.length : true, ...opts };
   go({ name: "quiz", q, from: opts.unit });
 }
 function optionsFor(w, dir) {
@@ -871,7 +875,7 @@ function renderQuiz() {
     <div class="card quizq"><div class="label">${label}</div><div class="big">${esc(showKz ? w.kz : w.ru)}</div>${showKz && a ? `<div class="tr" style="color:var(--brand);font-weight:600;margin-top:6px">${esc(w.tr)}</div>` : ""}</div>
     ${cur.opts.map((o) => { const cls = a ? (o.id === w.id ? "ok" : o.id === a ? "bad" : "") : "";
       return `<button class="opt ${cls}" data-ans="${esc(o.id)}" ${a ? "disabled" : ""}>${esc(showKz ? o.ru : o.kz)}</button>`; }).join("")}
-    ${a ? `<div class="fb ${a === w.id ? "ok" : "bad"}"><b>${a === w.id ? "Дұрыс! Верно" : "Не совсем — запомни:"}</b><div style="margin-top:4px"><b>${esc(w.kz)}</b> <span style="color:var(--brand)">${esc(w.tr)}</span> — ${esc(w.ru)}</div>${w.note ? `<div class="small muted" style="margin-top:4px">${esc(w.note)}</div>` : ""}</div>
+    ${a ? `<div class="fb ${a === w.id ? "ok" : "bad"}"><b>${a === w.id ? (q.firstTry[w.id] ? "Дұрыс! Верно" : "Верно! Но слово не засчитано — была ошибка") : "Не совсем — запомни. Слово не засчитано, повторим в конце"}</b><div style="margin-top:4px"><b>${esc(w.kz)}</b> <span style="color:var(--brand)">${esc(w.tr)}</span> — ${esc(w.ru)}</div>${w.note ? `<div class="small muted" style="margin-top:4px">${esc(w.note)}</div>` : ""}</div>
       <button class="btn" data-act="next">${q.i + 1 < q.items.length ? "Дальше" : "Готово"}</button>` : ""}`;
 }
 function answer(id) {
@@ -881,21 +885,28 @@ function answer(id) {
   const ok = id === cur.w.id;
   if (ok) {
     if (q.firstTry[cur.w.id] === undefined) q.firstTry[cur.w.id] = true;
-    if (!S.learned[cur.w.id]) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); bump("w"); q.xp += 10; q.newly++; }
-    else if (q.review || q.firstTry[cur.w.id]) { addXP(3); bump("r"); q.xp += 3; }
-    save();
+    // очки и «выучено» — только за верный ответ с первой попытки
+    if (q.firstTry[cur.w.id]) {
+      if (!S.learned[cur.w.id]) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); bump("w"); q.xp += 10; q.newly++; }
+      else { addXP(3); bump("r"); q.xp += 3; }
+      save();
+    }
     if (kkVoice) speak(cur.w.kz);
   } else {
-    q.mistakes++; q.firstTry[cur.w.id] = false;
-    q.items.push({ w: cur.w, dir: cur.dir === "kz" ? "ru" : "kz" }); // повторим в конце
+    q.mistakes++;
+    if (q.firstTry[cur.w.id] === undefined) { q.firstTry[cur.w.id] = false; q.missed++; }
+    if (S.learned[cur.w.id]) { srsGrade(cur.w.id, false); save(); } // выученное, но забытое — вернётся в карточки сегодня
+    q.items.push({ w: cur.w, dir: cur.dir === "kz" ? "ru" : "kz", retry: true }); // повторим в конце, уже без очков
   }
   renderQuiz();
 }
 function finishQuiz() {
   const q = route.q;
   let bonus = 0;
-  if (!q.review) { bonus = 20 + (q.mistakes === 0 ? 10 : 0); addXP(bonus); bump("u"); q.xp += bonus; save(); }
-  else { bonus = q.mistakes === 0 ? 10 : 0; if (bonus) { addXP(bonus); q.xp += bonus; save(); } }
+  const u = q.unit && window.UNITS.find((x) => x.id === q.unit);
+  // бонус за раздел — один раз, когда раздел впервые выучен целиком
+  if (!q.review && u && !q.unitWasDone && unitDone(u) === u.items.length) { bonus = 20 + (q.mistakes === 0 ? 10 : 0); addXP(bonus); bump("u"); q.xp += bonus; q.unitBonus = bonus; save(); }
+  else if (q.review && q.mistakes === 0) { bonus = 10; addXP(bonus); q.xp += bonus; save(); }
   push();
   route = { name: "result", q }; render();
 }
@@ -906,7 +917,8 @@ function renderResult() {
   $app.innerHTML = `
     <div class="badge-ic">${ic(perfect ? "trophy" : "check")}</div>
     <h1 class="center">${perfect ? "Керемет! Без ошибок!" : "Жарайсың! Готово!"}</h1>
-    <p class="center muted">${q.newly ? `Новых слов: ${q.newly} · ` : ""}Ошибок: ${q.mistakes}</p>
+    <p class="center muted">${q.newly ? `Засчитано новых слов: ${q.newly} · ` : ""}Ошибок: ${q.mistakes}${q.unitBonus ? ` · раздел выучен: +${q.unitBonus}` : ""}</p>
+    ${q.missed ? `<div class="card small" style="margin-top:10px">${q.missed} ${plural(q.missed, "слово не засчитано", "слова не засчитаны", "слов не засчитано")} из-за ошибок. ${q.review ? "Они вернутся в карточки." : "Пройди раздел ещё раз, чтобы выучить их."}</div>` : ""}
     <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${q.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
     ${nextU ? `<button class="btn" data-unit="${nextU.id}">Дальше: ${esc(nextU.title)}</button><div style="height:10px"></div>` : ""}
     <button class="btn ghost" data-act="home">На главную</button>`;
@@ -940,7 +952,7 @@ function rankHtml() {
     <h2>Зал славы</h2>
     <div class="card">${hof.length ? hof.slice(0, 12).map((w) => `<div class="hof"><span class="muted">${weekLabel(w.week)}</span><span>${w.rank.slice(0, 3).map((x, i) => `${i + 1}. ${esc(x.p.name)}`).join(" &nbsp; ")}</span></div>`).join("") : `<div class="muted small">Первые кубки разыграем в конце этой недели. Неделя — с понедельника по воскресенье.</div>`}</div>
     <h2>Правила</h2>
-    <div class="card small" style="display:grid;gap:6px"><div>Новое слово — <b>+10</b>, карточка или повторение — <b>+3</b></div><div>Пройденный раздел — <b>+20</b>, без ошибок — ещё <b>+10</b></div><div>Каждую неделю (пн–вс) — новый марафон. Кто наберёт больше очков к воскресенью, получает кубок; 2-е и 3-е места тоже попадают в зал славы.</div><div>Серия — сколько дней подряд ты занимался.</div></div>`;
+    <div class="card small" style="display:grid;gap:6px"><div>Новое слово — <b>+10</b>, только если ответил верно с первой попытки. Слово с ошибкой не засчитывается.</div><div>Карточка или повторение — <b>+3</b></div><div>Раздел выучен целиком — <b>+20</b> один раз, без ошибок — ещё <b>+10</b></div><div>Каждую неделю (пн–вс) — новый марафон. Кто наберёт больше очков к воскресенью, получает кубок; 2-е и 3-е места тоже попадают в зал славы.</div><div>Серия — сколько дней подряд ты занимался.</div></div>`;
 }
 
 /* ---------- испытания недели и месяца ---------- */
