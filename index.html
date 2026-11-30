@@ -16,22 +16,38 @@
   --bg:#F4F7F8; --card:#FFFFFF; --ink:#14232B; --muted:#5E717A; --line:#DFE7EA;
   --brand:#0A8FB0; --brand-ink:#FFFFFF; --brand-soft:#DDF1F6; --gold:#E8A900; --gold-soft:#FFF3CC;
   --ok:#1E9E5A; --ok-soft:#DDF5E7; --bad:#D2453A; --bad-soft:#FBE3E0; --shadow:0 1px 2px rgba(20,35,43,.06),0 4px 14px rgba(20,35,43,.06);
+  --sky1:#BFE3EE; --sky2:#EAF2EC; --sky3:#F7DDA8; --sun:#FFC85A; --mt1:#BCCDDA; --mt2:#9DB8C6; --snow:#FFFFFF; --st1:#EBD9A2; --st2:#E2CC8E; --st3:#D9C07E; --yurt:#FFF9EE; --door:#C77B3A; --eagle:#3D4F59; --stars:0;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#0E171B; --card:#17242A; --ink:#E8F0F2; --muted:#93A6AE; --line:#26363D;
     --brand:#2BB3D4; --brand-ink:#06212A; --brand-soft:#14343E; --gold:#F6C22E; --gold-soft:#3A3115;
     --ok:#46C783; --ok-soft:#163626; --bad:#F0736A; --bad-soft:#3C1D1B; --shadow:none;
+    --sky1:#07121F; --sky2:#11263B; --sky3:#2A3B55; --sun:#F2E6C2; --mt1:#22344A; --mt2:#1A2A3B; --snow:#8EA3B8; --st1:#1D2A2D; --st2:#172225; --st3:#111A1C; --yurt:#B9C4CC; --door:#5A3D25; --eagle:#8193A0; --stars:.9;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0E171B; --card:#17242A; --ink:#E8F0F2; --muted:#93A6AE; --line:#26363D;
   --brand:#2BB3D4; --brand-ink:#06212A; --brand-soft:#14343E; --gold:#F6C22E; --gold-soft:#3A3115;
   --ok:#46C783; --ok-soft:#163626; --bad:#F0736A; --bad-soft:#3C1D1B; --shadow:none;
+  --sky1:#07121F; --sky2:#11263B; --sky3:#2A3B55; --sun:#F2E6C2; --mt1:#22344A; --mt2:#1A2A3B; --snow:#8EA3B8; --st1:#1D2A2D; --st2:#172225; --st3:#111A1C; --yurt:#B9C4CC; --door:#5A3D25; --eagle:#8193A0; --stars:.9;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
 body{min-height:100dvh}
+.scene{position:fixed;inset:0;z-index:0;pointer-events:none}
+.scene svg{width:100%;height:100%;display:block}
+.scene .stars{fill:#fff;opacity:var(--stars)}
+.scene .sun{fill:var(--sun)}
+.scene .mt1{fill:var(--mt1)} .scene .mt2{fill:var(--mt2)} .scene .snow{fill:var(--snow)}
+.scene .st1{fill:var(--st1)} .scene .st2{fill:var(--st2)} .scene .st3{fill:var(--st3)}
+.scene .yurt{fill:var(--yurt)} .scene .door{fill:var(--door)} .scene .eagle{fill:var(--eagle);opacity:.75}
+#app{position:relative;z-index:1}
+.abc{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.abc div{background:var(--card);border:1px solid var(--line);border-radius:14px;aspect-ratio:1;display:grid;place-items:center;font-size:22px;font-weight:700}
+.abc div.kz{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.abclink{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;margin-top:12px}
+.abclink .letters{font-size:20px;font-weight:800;color:var(--brand);letter-spacing:.06em}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input{font:inherit}
 #app{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 92px)}
@@ -165,6 +181,26 @@ h2{font-size:18px;margin:22px 0 10px}
 </style>
 </head>
 <body>
+<div class="scene" aria-hidden="true"><svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice">
+<defs>
+<linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset=".5" style="stop-color:var(--sky2)"/><stop offset=".78" style="stop-color:var(--sky3)"/></linearGradient>
+<radialGradient id="sunG" cx="760" cy="520" r="260" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--sun);stop-opacity:.75"/><stop offset="1" style="stop-color:var(--sun);stop-opacity:0"/></radialGradient>
+<linearGradient id="veilG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--bg);stop-opacity:0"/><stop offset="1" style="stop-color:var(--bg);stop-opacity:.55"/></linearGradient>
+</defs>
+<rect width="1200" height="800" fill="url(#skyG)"/>
+<g class="stars"><circle cx="487" cy="313" r="1"/><circle cx="757" cy="319" r="1.6"/><circle cx="1189" cy="43" r="0.8"/><circle cx="960" cy="142" r="1"/><circle cx="392" cy="377" r="1.6"/><circle cx="1107" cy="438" r="1.6"/><circle cx="813" cy="337" r="1"/><circle cx="474" cy="335" r="1"/><circle cx="1071" cy="209" r="0.8"/><circle cx="131" cy="91" r="0.8"/><circle cx="616" cy="409" r="0.8"/><circle cx="551" cy="252" r="1.6"/><circle cx="874" cy="212" r="1.6"/><circle cx="274" cy="197" r="0.8"/><circle cx="73" cy="79" r="1.6"/><circle cx="444" cy="142" r="1.6"/><circle cx="616" cy="225" r="1.6"/><circle cx="1175" cy="189" r="1.6"/><circle cx="1196" cy="128" r="1.2"/><circle cx="58" cy="153" r="1"/><circle cx="668" cy="287" r="0.8"/><circle cx="432" cy="334" r="1.2"/><circle cx="583" cy="73" r="0.8"/><circle cx="987" cy="337" r="1.6"/><circle cx="181" cy="186" r="0.8"/><circle cx="840" cy="87" r="0.8"/><circle cx="601" cy="228" r="1.6"/><circle cx="243" cy="32" r="0.8"/><circle cx="773" cy="377" r="1.2"/><circle cx="1128" cy="152" r="1"/><circle cx="73" cy="168" r="0.8"/><circle cx="157" cy="65" r="0.8"/><circle cx="404" cy="218" r="1.2"/><circle cx="539" cy="89" r="0.8"/><circle cx="695" cy="170" r="1.2"/><circle cx="283" cy="203" r="1.6"/><circle cx="942" cy="276" r="1.6"/><circle cx="1145" cy="62" r="1.2"/><circle cx="883" cy="334" r="1"/><circle cx="616" cy="233" r="1.2"/><circle cx="1067" cy="165" r="1.2"/><circle cx="23" cy="413" r="1.6"/><circle cx="1187" cy="171" r="0.8"/><circle cx="771" cy="325" r="1"/><circle cx="123" cy="334" r="1.2"/><circle cx="954" cy="190" r="1.2"/><circle cx="571" cy="387" r="1.6"/><circle cx="45" cy="311" r="0.8"/><circle cx="43" cy="199" r="1.2"/><circle cx="934" cy="162" r="1.2"/><circle cx="363" cy="196" r="1"/><circle cx="640" cy="398" r="1.2"/><circle cx="540" cy="163" r="1.6"/><circle cx="214" cy="405" r="0.8"/><circle cx="1165" cy="360" r="1"/><circle cx="634" cy="266" r="1"/><circle cx="551" cy="132" r="1.2"/><circle cx="383" cy="357" r="1.6"/><circle cx="198" cy="62" r="1.2"/><circle cx="683" cy="355" r="1"/><circle cx="897" cy="424" r="1"/><circle cx="163" cy="182" r="1"/><circle cx="1164" cy="240" r="1.2"/><circle cx="460" cy="412" r="0.8"/><circle cx="69" cy="281" r="1"/><circle cx="645" cy="423" r="1"/><circle cx="570" cy="184" r="0.8"/><circle cx="707" cy="311" r="1"/><circle cx="862" cy="159" r="1.2"/><circle cx="951" cy="187" r="1.6"/><circle cx="594" cy="224" r="1.6"/><circle cx="72" cy="221" r="1"/><circle cx="408" cy="12" r="1.6"/><circle cx="1044" cy="232" r="1"/><circle cx="66" cy="391" r="1.6"/><circle cx="1062" cy="157" r="1.2"/><circle cx="465" cy="44" r="1.2"/><circle cx="245" cy="424" r="1"/><circle cx="92" cy="27" r="1"/><circle cx="880" cy="305" r="0.8"/><circle cx="26" cy="256" r="0.8"/><circle cx="351" cy="267" r="1.2"/><circle cx="489" cy="349" r="0.8"/><circle cx="1075" cy="284" r="1.6"/><circle cx="109" cy="323" r="0.8"/><circle cx="699" cy="74" r="1.2"/><circle cx="1107" cy="254" r="0.8"/><circle cx="720" cy="123" r="1"/><circle cx="250" cy="283" r="0.8"/><circle cx="350" cy="132" r="1.2"/></g>
+<rect width="1200" height="800" fill="url(#sunG)"/>
+<circle class="sun" cx="760" cy="520" r="38"/>
+<path class="eagle" d="M0 0 C-10 -8 -22 -10 -34 -6 C-24 -4 -16 0 -10 4 C-6 2 -3 1 0 2 C3 1 6 2 10 4 C16 0 24 -4 34 -6 C22 -10 10 -8 0 0Z" transform="translate(470 300) scale(1.1)"/>
+<path class="mt1" d="M0 800 L0 585 L60 560 L110 575 L170 520 L215 548 L270 505 L330 540 L380 520 L430 470 L470 500 L520 455 L565 492 L610 470 L650 505 L700 478 L750 430 L800 488 L850 470 L900 510 L960 480 L1010 520 L1070 490 L1130 530 L1200 505 L1200 800Z"/>
+<g class="snow"><path d="M430 470 L416 488 L424 484 L430 491 L436 484 L444 488Z"/><path d="M520 455 L506 473 L514 469 L520 476 L526 469 L534 473Z"/><path d="M610 470 L596 488 L604 484 L610 491 L616 484 L624 488Z"/><path d="M700 478 L686 496 L694 492 L700 499 L706 492 L714 496Z"/><path d="M750 430 L736 448 L744 444 L750 451 L756 444 L764 448Z"/><path d="M850 470 L836 488 L844 484 L850 491 L856 484 L864 488Z"/><path d="M960 480 L946 498 L954 494 L960 501 L966 494 L974 498Z"/></g>
+<path class="mt2" d="M0 800 L0 640 L80 610 L150 628 L230 598 L300 630 L380 605 L450 632 L540 600 L610 628 L690 604 L770 632 L850 612 L930 636 L1010 606 L1090 630 L1200 612 L1200 800Z"/>
+<path class="st1" d="M0 690 C150 660 300 662 450 676 S750 690 900 670 S1110 656 1200 668 V800 H0Z"/>
+<path class="yurt" d="M700 671 h24 v-9 q-12.0 -10.8 -24 0z"/><rect class="door" x="710.1" y="665.4" width="3.8" height="5.6"/><path class="yurt" d="M732 673 h19.200000000000003 v-7.2 q-9.6 -8.6 -19.200000000000003 0z"/><rect class="door" x="740.1" y="668.5" width="3.1" height="4.5"/><path class="yurt" d="M300 664 h16.799999999999997 v-6.3 q-8.4 -7.6 -16.799999999999997 0z"/><rect class="door" x="307.1" y="660.1" width="2.7" height="3.9"/>
+<path class="st2" d="M0 730 C180 700 360 712 540 722 S860 706 1000 716 S1150 726 1200 718 V800 H0Z"/>
+<path class="st3" d="M0 768 C200 748 420 760 620 756 S980 742 1200 760 V800 H0Z"/>
+<rect y="560" width="1200" height="240" fill="url(#veilG)"/>
+</svg></div>
 <div id="app"></div>
 <nav class="nav" id="nav" hidden>
   <button data-tab="learn"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>Путь</button>
@@ -366,7 +402,7 @@ function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash"));
   $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && !route));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin }[route.name]();
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "cards") renderCards(); else if (tab === "rank") renderRank(); else renderMe();
 }
 
@@ -436,6 +472,7 @@ function renderLearn() {
       ${curUnit ? `<button class="btn" data-unit="${curUnit.id}">Продолжить</button>` : `<button class="btn" disabled>Всё пройдено</button>`}
       <button class="btn ghost" data-tab2="cards">Карточки${due ? ` (${due})` : ""}</button>
     </div>
+    <button class="card abclink" data-act="abc"><span class="letters">Әә Ғғ Ққ</span><div class="grow"><b>Алфавит</b><div class="small muted">42 буквы, 9 из них казахские</div></div><span>›</span></button>
     <h2>Роадмап</h2>
     ${blocks}
     <p class="small muted center" style="margin-top:18px">Очки: новое слово +10 · карточка +3 · раздел +20 · без ошибок +10</p>`;
@@ -451,6 +488,16 @@ function renderUnit() {
     <div class="sticky" style="display:grid;grid-template-columns:1fr auto;gap:8px"><button class="btn" data-quiz="${u.id}">Проверить себя (${u.items.length})</button><button class="btn ghost" data-flashunit="${u.id}" style="width:auto" aria-label="Карточки">${ic("cards")}</button></div>`;
 }
 const exHtml = (w) => w.ex.length ? `<div class="ex">${w.ex.map(([k, r]) => `<div><b>${esc(k)}</b><br><span class="muted">${esc(r)}</span></div>`).join("")}</div>` : "";
+
+/* ---------- алфавит (справочник) ---------- */
+const ABC = "А Ә Б В Г Ғ Д Е Ё Ж З И Й К Қ Л М Н Ң О Ө П Р С Т У Ұ Ү Ф Х Һ Ц Ч Ш Щ Ъ Ы І Ь Э Ю Я".split(" ");
+const KZ_LETTERS = new Set("Ә Ғ Қ Ң Ө Ұ Ү Һ І".split(" "));
+function renderAbc() {
+  $app.innerHTML = `
+    <div class="top"><button class="back" data-act="home">←</button><h1>Алфавит</h1></div>
+    <p class="muted" style="margin-top:0">42 буквы. Выделены 9 казахских букв.</p>
+    <div class="abc">${ABC.map((l) => `<div class="${KZ_LETTERS.has(l) ? "kz" : ""}">${l}${l.toLowerCase()}</div>`).join("")}</div>`;
+}
 
 /* ---------- карточки ---------- */
 function renderCards() {
@@ -716,6 +763,7 @@ document.addEventListener("click", async (e) => {
     case "flip": route.flipped = true; return renderFlash();
     case "quit-flash": route = null; push(); return render();
     case "admin": await pull(); return go({ name: "admin" });
+    case "abc": return go({ name: "abc" });
     case "admin-login": {
       const pin = document.getElementById("apin").value;
       if (!pin) return;
