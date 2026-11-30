@@ -28,14 +28,12 @@ body{min-height:100dvh}
 .scene-img{position:absolute;inset:0;background:url(bg-portrait.webp) center top/cover no-repeat;animation:drift 80s ease-in-out infinite alternate;transform-origin:40% 35%;will-change:transform}
 @media (min-aspect-ratio:1/1){.scene-img{background-image:url(bg-landscape.webp);background-position:center 30%}}
 @keyframes drift{from{transform:scale(1.02) translate3d(0,0,0) rotate(0deg)}to{transform:scale(1.09) translate3d(-1.4%,.9%,0) rotate(-.6deg)}}
-.flare{position:absolute;width:46vmin;height:46vmin;margin:-23vmin 0 0 -23vmin;border-radius:50%;background:radial-gradient(circle,rgba(255,236,200,.55) 0%,rgba(255,190,110,.22) 22%,rgba(255,160,80,0) 62%);mix-blend-mode:screen;animation:breathe 7s ease-in-out infinite}
-@keyframes breathe{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
 #stars{position:absolute;inset:0;width:100%;height:100%}
 #earthGL{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s ease}
 .scene.gl-on #earthGL{opacity:1}
 .scene.gl-on .scene-img{animation:none}
-.scene.gl-on .flare{display:none}
-@media (prefers-reduced-motion:reduce){.scene-img,.flare{animation:none}.scene-par{transition:none}}
+
+@media (prefers-reduced-motion:reduce){.scene-img{animation:none}.scene-par{transition:none}}
 .scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.10) 0%,rgba(0,0,0,0) 28%,rgba(0,0,0,.30) 55%,rgba(0,0,0,.55) 100%)}
 .card,.chip,.tabs,.nav,.opt,.back,.field,.ach div,.abc div{-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
 .wm .land{stroke:var(--dot)} .wm .kz{stroke:var(--brand)} .wm .soon{stroke:var(--gold);opacity:.75}
@@ -190,7 +188,7 @@ h2{font-size:18px;margin:22px 0 10px}
 </style>
 </head>
 <body>
-<div class="scene" id="scene" aria-hidden="true"><div class="scene-par" id="scenePar"><div class="scene-img" id="sceneImg"><div class="flare" id="flare"></div></div></div><canvas id="stars"></canvas></div>
+<div class="scene" id="scene" aria-hidden="true"><div class="scene-par" id="scenePar"><div class="scene-img" id="sceneImg"></div></div><canvas id="stars"></canvas></div>
 <div id="app"></div>
 <nav class="nav" id="nav" hidden>
   <button data-tab="learn"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>Путь</button>
@@ -269,34 +267,51 @@ function mapCard() {
 /* ================== живой фон: звёзды, вспышка, параллакс ================== */
 (function sceneMotion() {
   const img = document.getElementById("sceneImg"), par = document.getElementById("scenePar");
-  const flare = document.getElementById("flare"), cv = document.getElementById("stars"), ctx = cv.getContext("2d");
+  const cv = document.getElementById("stars"), ctx = cv.getContext("2d");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // параметры кадров: размер картинки, где вспышка, где горизонт (доли картинки)
+  // неподвижные кадры (запасной фон без WebGL): размер и как они ложатся на экран
   const SHOTS = {
-    portrait: { w: 1080, h: 2340, posY: 0, flare: [0.36, 0.3], hzC: 0.28, hzE: 0.31 },
-    landscape: { w: 2400, h: 1350, posY: 0.3, flare: [0.434, 0.418], hzC: 0.415, hzE: 0.57 },
+    portrait: { src: "bg-portrait.webp", w: 1080, h: 2340, posY: 0 },
+    landscape: { src: "bg-landscape.webp", w: 2400, h: 1350, posY: 0.3 },
   };
+  // уменьшенная копия кадра: по ней видно, где тёмный космос, а где Земля и свечение
+  const masks = {};
+  function loadMask(shot) {
+    if (masks[shot.src]) return;
+    masks[shot.src] = "loading";
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement("canvas"); c.width = 240; c.height = Math.round((240 * shot.h) / shot.w);
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height);
+      masks[shot.src] = { w: c.width, h: c.height, data: x.getImageData(0, 0, c.width, c.height).data };
+      layout();
+      if (reduce) draw(0);
+    };
+    im.src = shot.src;
+  }
+  function darkSky(x, y) { // в запасном режиме: тёмный ли космос в этой точке экрана
+    const m = masks[shot.src]; if (!m || m === "loading") return false;
+    const u = (x + box.ox - box.x) / box.w, v = (y + box.oy - box.y) / box.h;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return false;
+    const i = (Math.min(m.h - 1, Math.floor(v * m.h)) * m.w + Math.min(m.w - 1, Math.floor(u * m.w))) * 4;
+    return m.data[i] + m.data[i + 1] + m.data[i + 2] < 75;
+  }
   let shot, box, stars = [], meteor = null, nextMeteor = 0, W = 0, H = 0, dpr = 1;
   function layout() {
     shot = innerWidth / innerHeight >= 1 ? SHOTS.landscape : SHOTS.portrait;
     const bw = img.clientWidth, bh = img.clientHeight;
     const k = Math.max(bw / shot.w, bh / shot.h), rw = shot.w * k, rh = shot.h * k;
     box = { x: (bw - rw) / 2, y: (bh - rh) * shot.posY, w: rw, h: rh, ox: 40, oy: 40 };
-    flare.style.left = box.x + shot.flare[0] * rw + "px";
-    flare.style.top = box.y + shot.flare[1] * rh + "px";
+    if (!window.earthHit) loadMask(shot);
     dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // звёзды только в космосе — выше линии горизонта
     const n = Math.round((W * H) / 14000); stars = [];
     for (let i = 0; i < n * 3 && stars.length < n; i++) {
       const x = Math.random() * W, y = Math.random() * H;
-      const free = window.earthHit ? !window.earthHit(x, y) && !window.earthHit(x, y + 20) : y < horizonAt(x) - 24;
+      const free = window.earthHit ? !window.earthHit(x, y) && !window.earthHit(x, y + 20) : darkSky(x, y) && darkSky(x, y + 24);
       if (free) stars.push({ x, y, r: Math.random() * 0.8 + 0.25, p: Math.random() * 6.28, s: 0.6 + Math.random() * 1.6 });
     }
-  }
-  function horizonAt(x) { // экранная высота горизонта в точке x
-    const fx = (x + box.ox - box.x) / box.w, t = (fx - 0.5) / 0.45;
-    return box.y - box.oy + (shot.hzC + (shot.hzE - shot.hzC) * t * t) * box.h;
   }
   let last = 0, sx = 0, sy = 0;
   function frame(t) {
@@ -313,9 +328,9 @@ function mapCard() {
     }
     // падающая звезда раз в 7–16 секунд
     if (!meteor && t > nextMeteor) {
-      const x = W * (0.15 + Math.random() * 0.7);
-      let y = Math.max(20, horizonAt(x) * (0.15 + Math.random() * 0.4));
-      if (window.earthHit) { y = 20 + Math.random() * 60; while (y < H && !window.earthHit(x, y + 60)) y += 40; y = Math.max(20, (y - 60) * (0.2 + Math.random() * 0.4)); }
+      // начало пути — случайная звезда, значит точно в космосе
+      const from = stars.length ? stars[Math.floor(Math.random() * stars.length)] : { x: W / 2, y: 30 };
+      const x = from.x, y = from.y;
       meteor = { x, y, vx: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.4), vy: 0.22 + Math.random() * 0.15, t0: t, life: 900 };
     }
     if (meteor) {

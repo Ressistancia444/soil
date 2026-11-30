@@ -1,5 +1,5 @@
 // Офлайн-режим: приложение открывается без интернета.
-const CACHE = "soile-v3";
+const CACHE = "soile-v4";
 const FILES = ["./", "index.html", "data.js", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "bg-portrait.webp", "bg-landscape.webp", "earth.js"];
 
 self.addEventListener("install", (e) => {
