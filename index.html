@@ -495,6 +495,25 @@ const missedToday = (id) => (S.miss || {})[id] === dayKey();
 function markMiss(id) { S.miss = todayOnly(S.miss); S.miss[id] = dayKey(); }
 function bump(f, n = 1) { const k = dayKey(); S.log = S.log || {}; const d = (S.log[k] = S.log[k] || {}); d[f] = (d[f] || 0) + n; }
 
+/* ================== пароль профиля (5 цифр) ================== */
+// Храним не сам пароль, а «отпечаток» (PBKDF2 со случайной солью): по нему пароль не узнать.
+const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const validPin = (x) => /^\d{5}$/.test(x || "");
+const PIN_OK = !!(window.crypto && crypto.subtle);
+async function pinHash(pin, salt) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return toHex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 150000 }, key, 256));
+}
+async function makePin(pin) { const salt = toHex(crypto.getRandomValues(new Uint8Array(16))); return { h: await pinHash(pin, salt), s: salt, at: Date.now() }; }
+async function checkPin(rec, pin) { return !!(rec && rec.h && (await pinHash(pin, rec.s)) === rec.h); }
+// защита от перебора: после 5 ошибок — пауза минута
+const PINLOCK = "soile_pin_lock";
+function pinLocked() { try { const l = JSON.parse(localStorage.getItem(PINLOCK)) || {}; return l.until && l.until > Date.now() ? Math.ceil((l.until - Date.now()) / 1000) : 0; } catch { return 0; } }
+function pinFail() { try { const l = JSON.parse(localStorage.getItem(PINLOCK)) || {}; l.n = (l.n || 0) + 1; if (l.n >= 5) { l.until = Date.now() + 60000; l.n = 0; } localStorage.setItem(PINLOCK, JSON.stringify(l)); } catch {} }
+function pinReset() { try { localStorage.removeItem(PINLOCK); } catch {} }
+const pinField = (id, ph) => `<input class="field pin" id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="${ph}" style="margin-top:10px;letter-spacing:.4em;text-align:center">`;
+
 /* ================== синхронизация (Supabase) ================== */
 const CFG = window.APP_CONFIG || {};
 const ONLINE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_KEY);
@@ -512,18 +531,22 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss) }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss), pin: S.pin || null }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), pin: d.pin && typeof d.pin === "object" ? d.pin : null, updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
   for (const [k, v] of Object.entries(remote.days)) if (typeof v === "number" && v > (local.days[k] || 0)) local.days[k] = v;
   local.stories = local.stories || {}; for (const k of Object.keys(remote.stories || {})) local.stories[k] = 1;
   local.claimed = local.claimed || {}; for (const k of Object.keys(remote.claimed || {})) local.claimed[k] = 1;
+  // пароль: админ мог его сбросить; если на другом телефоне задали новый — берём самый свежий
+  const rp = remote.pin;
+  if (rp && rp.reset && (!local.pin || (local.pin.at || 0) < rp.reset)) local.pin = null;
+  else if (rp && rp.h && (!local.pin || (rp.at || 0) > (local.pin.at || 0))) local.pin = { h: rp.h, s: rp.s, at: rp.at };
   local.rv = Object.assign(todayOnly(remote.rv), todayOnly(local.rv)); local.miss = Object.assign(todayOnly(remote.miss), todayOnly(local.miss));
   local.log = local.log || {};
   for (const [day, v] of Object.entries(remote.log || {})) { if (!v || typeof v !== "object") continue; const l = (local.log[day] = local.log[day] || {}); for (const [f, n] of Object.entries(v)) if (typeof n === "number" && n > (l[f] || 0)) l[f] = n; }
@@ -624,14 +647,28 @@ $nav.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]")
 /* ================== экраны ================== */
 function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
+  // у профиля ещё нет пароля — сначала просим его придумать
+  if (ONLINE && PIN_OK && !(S.pin && S.pin.h)) { $nav.hidden = true; return renderSetPin(true); }
   $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build"));
   $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc"].includes(route.name))));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories }[route.name]();
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, pin: () => renderSetPin(false), story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "menu") renderMenu(); else renderMe();
 }
 
 let ob = { name: "", picking: false };
 function renderOnboarding() {
+  if (ob.pickId) {
+    const p = players.find((x) => x.id === ob.pickId);
+    const lock = pinLocked();
+    $app.innerHTML = `<div class="top"><button class="back" data-act="ob-pick">←</button><h1>Вход</h1></div>
+      <div class="card"><div class="row">${ava(p)}<b class="grow">${esc(p.name)}</b></div>
+      ${p.pin && p.pin.h ? `${pinField("pin1", "пароль из 5 цифр")}
+        ${lock ? `<p class="small" style="color:var(--bad);margin:10px 0 0">Слишком много попыток. Подожди ${lock} с.</p>` : ""}
+        <button class="btn" data-act="pin-login" style="margin-top:14px" ${lock ? "disabled" : ""}>Войти</button>
+        <p class="small muted" style="margin:10px 0 0">Забыл пароль? Попроси администратора сбросить его.</p>`
+      : `<p class="small muted" style="margin:10px 0 0">У этого профиля ещё нет пароля. Открой приложение на своём старом телефоне — там попросят его придумать. Или попроси администратора помочь.</p>`}</div>`;
+    return;
+  }
   if (ob.picking) {
     const list = players.length ? players.map((p) => `<button class="card player" data-pick="${esc(p.id)}">${ava(p)}<div class="grow pname" style="text-align:left">${esc(p.name)}</div><div class="muted small">${learnedCount(p)} сл.</div></button>`).join("") : `<p class="muted center">${ONLINE ? "Пока никого нет — создай профиль." : "Рейтинг ещё не подключён."}</p>`;
     $app.innerHTML = `<div class="top"><button class="back" data-act="ob-back">←</button><h1>Кто ты?</h1></div><p class="muted">Выбери себя — прогресс вернётся на этот телефон.</p>${list}`;
@@ -645,10 +682,22 @@ function renderOnboarding() {
     <div class="card">
       <b>Как тебя зовут?</b>
       <input class="field" id="nm" maxlength="20" placeholder="Имя" value="${esc(ob.name)}" style="margin-top:10px" autocomplete="off">
+      ${ONLINE && PIN_OK ? `<div style="margin-top:14px"><b>Придумай пароль из 5 цифр</b><div class="small muted">Чтобы никто не зашёл в твой профиль</div></div>${pinField("pin1", "• • • • •")}${pinField("pin2", "повтори пароль")}` : ""}
       <button class="btn" data-act="ob-go" style="margin-top:14px">Поехали! · Кеттік!</button>
     </div>
     ${ONLINE ? `<p class="center"><button class="linkbtn" data-act="ob-pick">Я уже играл(а) на другом телефоне</button></p>` : ""}`;
   const nm = document.getElementById("nm"); nm.addEventListener("input", () => (ob.name = nm.value));
+}
+
+function renderSetPin(required) {
+  $app.innerHTML = `
+    ${required ? `<div class="logo" style="font-size:34px">Сөйле</div>` : `<div class="top"><button class="back" data-act="home">←</button><h1>Пароль</h1></div>`}
+    <div class="card" style="margin-top:14px">
+      <b>${required ? `${esc(S.name)}, придумай пароль` : "Новый пароль"}</b>
+      <p class="small muted" style="margin:4px 0 0">5 цифр. Он нужен, чтобы войти в свой профиль на другом телефоне — и чтобы никто не зашёл за тебя.</p>
+      ${pinField("pin1", "• • • • •")}${pinField("pin2", "повтори пароль")}
+      <button class="btn" data-act="pin-set" style="margin-top:14px">Сохранить пароль</button>
+    </div>`;
 }
 
 /* ---------- интервальное повторение (как в Anki) ---------- */
@@ -1231,6 +1280,7 @@ function renderMe() {
       <b>Имя</b><input class="field" id="nm2" maxlength="20" value="${esc(S.name)}" style="margin:8px 0 12px">
       <button class="btn ghost" data-act="save-name">Сохранить</button>
     </div>
+    ${ONLINE && PIN_OK ? `<div class="card" style="margin-top:10px"><div class="row"><div class="grow"><b>Пароль</b><div class="small muted">${S.pin && S.pin.h ? "установлен — нужен для входа на другом телефоне" : "не установлен"}</div></div><button class="btn ghost" style="width:auto;padding:10px 14px" data-act="pin-change">Сменить</button></div></div>` : ""}
     <p class="small muted center" style="margin-top:16px">Синхронизация: ${{ off: "выключена (рейтинг только на этом телефоне)", ok: "✓ работает", err: "нет связи, отправим позже", "…": "…" }[syncState]}<br>${kkVoice ? "Казахский голос найден" : "Казахского голоса в телефоне нет — ориентируйся на подсказки произношения"}</p>
     ${ONLINE ? `<p class="center"><button class="linkbtn small" data-act="admin">${ic("settings")} Управление участниками</button></p>` : ""}`;
   $app.innerHTML = `
@@ -1259,15 +1309,29 @@ function renderAdmin() {
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="home">←</button><h1>Участники</h1></div>
     <p class="muted">Удалённый человек пропадёт из рейтинга. Если он снова откроет приложение, его попросят создать профиль заново.</p>
-    ${list.length ? list.map((p) => `<div class="card player">${ava(p)}<div class="grow"><div class="pname">${esc(p.name)}${S && p.id === S.id ? " <span class='small muted'>(ты)</span>" : ""}</div><div class="small muted">слов: ${learnedCount(p)} · очков: ${totalXP(p.days)} · дней: ${activeDays(p.days)}</div></div><button class="btn ghost" style="width:auto;padding:10px 14px;color:var(--bad)" data-del="${esc(p.id)}" aria-label="Удалить">${ic("trash")}</button></div>`).join("") : `<p class="muted center">Участников пока нет.</p>`}
+    ${list.length ? list.map((p) => `<div class="card player">${ava(p)}<div class="grow"><div class="pname">${esc(p.name)}${S && p.id === S.id ? " <span class='small muted'>(ты)</span>" : ""}</div><div class="small muted">слов: ${learnedCount(p)} · очков: ${totalXP(p.days)} · дней: ${activeDays(p.days)}</div></div>${p.pin && p.pin.h ? `<button class="btn ghost" style="width:auto;padding:10px 12px;margin-right:6px;font-size:13px" data-pinreset="${esc(p.id)}">Сброс пароля</button>` : ""}<button class="btn ghost" style="width:auto;padding:10px 14px;color:var(--bad)" data-del="${esc(p.id)}" aria-label="Удалить">${ic("trash")}</button></div>`).join("") : `<p class="muted center">Участников пока нет.</p>`}
     <p class="center"><button class="linkbtn" data-act="admin-logout">Выйти из режима админа</button></p>`;
+}
+
+function restoreProfile(p) {
+  S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) }, pin: p.pin && p.pin.h ? p.pin : null }; store.set(S); ob.picking = false; ob.pickId = null; toast(`С возвращением, ${p.name}!`); render();
 }
 
 /* ================== клики ================== */
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   const d = t.dataset;
-  if (d.pick) { const p = players.find((x) => x.id === d.pick); if (!p) return; S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) } }; store.set(S); ob.picking = false; toast(`С возвращением, ${p.name}!`); return render(); }
+  if (d.pick) { ob.pickId = d.pick; return renderOnboarding(); }
+  if (d.pinreset) {
+    const p = players.find((x) => x.id === d.pinreset); if (!p || !confirm(`Сбросить пароль для «${p.name}»? При следующем входе он придумает новый.`)) return;
+    try {
+      const data = { learned: Object.keys(p.learned), days: p.days, srs: p.srs, stories: p.stories || {}, log: p.log || {}, claimed: p.claimed || {}, rv: {}, miss: {}, pin: { reset: Date.now() } };
+      const r = await fetch(API() + "?id=eq." + encodeURIComponent(p.id), { method: "PATCH", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify({ data }) });
+      if (!r.ok) throw new Error(r.status);
+      toast("Пароль сброшен");
+    } catch (err) { toast("Не получилось: " + err.message); }
+    await pull(); return renderAdmin();
+  }
   if (d.unit) return go({ name: "unit", id: d.unit });
   if (d.quiz) { const u = window.UNITS.find((x) => x.id === d.quiz); return startQuiz(u.items, { unit: u.id }); }
   if (d.ans) return answer(d.ans);
@@ -1315,11 +1379,34 @@ document.addEventListener("click", async (e) => {
     case "ob-go": {
       const name = (ob.name || "").trim();
       if (!name) { toast("Напиши своё имя"); return document.getElementById("nm").focus(); }
-      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: "", learned: {}, days: {}, srs: {}, stories: {}, log: {}, claimed: {} };
+      let pin = null;
+      if (ONLINE && PIN_OK) {
+        const a = document.getElementById("pin1").value, b2 = document.getElementById("pin2").value;
+        if (!validPin(a)) { toast("Пароль — ровно 5 цифр"); return document.getElementById("pin1").focus(); }
+        if (a !== b2) { toast("Пароли не совпадают"); return document.getElementById("pin2").focus(); }
+        pin = await makePin(a);
+      }
+      S = { id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "").slice(0, 16), name, emoji: "", learned: {}, days: {}, srs: {}, stories: {}, log: {}, claimed: {}, pin };
       save(); push(); tab = "learn"; render(); return go({ name: "unit", id: window.UNITS[0].id });
     }
-    case "ob-pick": ob.picking = true; renderOnboarding(); await pull(); return renderOnboarding();
-    case "ob-back": ob.picking = false; return renderOnboarding();
+    case "ob-pick": ob.picking = true; ob.pickId = null; renderOnboarding(); await pull(); return renderOnboarding();
+    case "ob-back": ob.picking = false; ob.pickId = null; return renderOnboarding();
+    case "pin-login": {
+      if (pinLocked()) return renderOnboarding();
+      const p = players.find((x) => x.id === ob.pickId), v = document.getElementById("pin1").value;
+      t.disabled = true;
+      if (await checkPin(p.pin, v)) { pinReset(); return restoreProfile(p); }
+      pinFail(); toast(pinLocked() ? "Слишком много попыток, подожди минуту" : "Неверный пароль"); return renderOnboarding();
+    }
+    case "pin-set": {
+      const a = document.getElementById("pin1").value, b2 = document.getElementById("pin2").value;
+      if (!validPin(a)) { toast("Пароль — ровно 5 цифр"); return; }
+      if (a !== b2) { toast("Пароли не совпадают"); return; }
+      t.disabled = true; S.pin = await makePin(a); save(); push(); toast("Пароль сохранён");
+      if (route && route.name === "pin") return history.back();
+      return render();
+    }
+    case "pin-change": return go({ name: "pin" });
     case "home": return history.back();
     case "quit": if (confirm("Выйти из проверки? Выученные слова сохранятся.")) { route = null; push(); render(); } return;
     case "next": route.q.i++; route.q.answered = null; renderQuiz(); return window.scrollTo(0, 0);
