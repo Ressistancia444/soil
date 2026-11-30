@@ -52,6 +52,37 @@ body{min-height:100dvh}
 .lang{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .lang.on{background:var(--brand-soft);border-color:transparent;color:var(--brand)}
 #app{position:relative;z-index:1}
+/* шаги урока */
+.steps4{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin:6px 0 14px}
+.st4{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:12px;color:var(--muted);text-align:center}
+.st4 .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-weight:800;font-size:13px}
+.st4.on{border-color:var(--brand);color:var(--ink)}
+.st4.ok .n{background:var(--ok-soft);color:var(--ok)}
+/* диалог */
+.scene-card{position:relative;overflow:hidden;padding:16px;margin-bottom:12px;background:linear-gradient(135deg,rgba(60,196,230,.18),rgba(246,194,46,.10)),var(--card)}
+.scene-card .big{position:absolute;right:-6px;bottom:-10px;font-size:96px;color:rgba(255,255,255,.07)}
+.chat{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+.msg{display:flex;gap:8px;align-items:flex-end;max-width:88%}
+.msg.in{animation:msgIn .28s ease-out}
+.msg.me{align-self:flex-end;flex-direction:row-reverse}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.bub{padding:10px 14px;border-radius:18px 18px 18px 6px;background:var(--card);border:1px solid var(--line);font-size:17px;line-height:1.55}
+.msg.me .bub{border-radius:18px 18px 6px 18px;background:rgba(60,196,230,.18);border-color:rgba(60,196,230,.35)}
+.msg .who2{font-size:11px;color:var(--muted);margin:0 0 2px 4px}
+.typing{display:inline-flex;gap:4px;padding:14px 16px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+.answers{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 76px);display:grid;gap:8px;padding-top:10px}
+.dopt{text-align:left;padding:13px 15px;border-radius:14px;border:1.5px solid var(--line);background:var(--card-solid);font-size:16px}
+.dopt.bad{border-color:var(--bad);background:var(--bad-soft);animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* собери фразу */
+.slot{min-height:64px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;padding:12px;border-radius:16px;border:1.5px dashed rgba(255,255,255,.22);margin:12px 0}
+.slot.ok{border-color:var(--ok);border-style:solid;background:var(--ok-soft)}.slot.bad{border-color:var(--bad);border-style:solid;background:var(--bad-soft)}
+.pool{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tile{padding:10px 14px;border-radius:12px;background:var(--card-solid);border:1px solid rgba(255,255,255,.16);border-bottom-width:3px;font-size:17px}
+.tile.used{visibility:hidden}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .mtile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;text-align:left;width:100%}
 .mtile[disabled]{opacity:.5}
@@ -241,6 +272,7 @@ h2{font-size:18px;margin:22px 0 10px}
 <script src="earth.js" defer></script>
 <script src="data.js"></script>
 <script src="stories.js"></script>
+<script src="dialogs.js"></script>
 <script>
 "use strict";
 /* ================== утилиты ================== */
@@ -271,6 +303,15 @@ const ICONS = {
   repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
   settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  bus: '<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21v-4M16 21v-4"/><circle cx="8" cy="14" r=".8"/><circle cx="16" cy="14" r=".8"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+  building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+  bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  car: '<path d="M4 16v-4l2-5h12l2 5v4z"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><path d="M4 12h16"/>',
+  cup: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  puzzle: '<path d="M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z"/>',
 };
 const ic = (n) => `<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 const AVA_COLORS = ["#0A8FB0", "#E07A2E", "#7A5AF8", "#1E9E5A", "#D2453A", "#B8860B", "#3B6FD4", "#B6487A"];
@@ -554,9 +595,9 @@ $nav.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]")
 /* ================== экраны ================== */
 function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
-  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash"));
+  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build"));
   $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc"].includes(route.name))));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, story: renderStory, cards: renderCards, stories: renderStories }[route.name]();
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "menu") renderMenu(); else renderMe();
 }
 
@@ -631,11 +672,116 @@ function renderUnit() {
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="home">←</button><div class="grow"><h1>${esc(u.title)}</h1></div></div>
     <p class="muted" style="margin-top:0">${esc(u.kz)} · ${esc(u.about)}</p>
+    ${lessonSteps(u, "words")}
     ${!kkVoice ? `<p class="small muted">Заглавные буквы в подсказке — ударение. Прочитай вслух 2–3 раза и сразу используй в разговоре.</p>` : ""}
     ${u.items.map((w) => `<div class="card word"><div class="kz"><span class="grow">${esc(w.kz)}</span>${S.learned[w.id] ? `<span class="done">✓</span>` : ""}${sayBtn(w)}</div><div class="tr">${esc(w.tr)}</div><div class="ru">${esc(w.ru)}</div>${w.note ? `<div class="note">${esc(w.note)}</div>` : ""}${exHtml(w)}</div>`).join("")}
     <div class="sticky" style="display:grid;grid-template-columns:1fr auto;gap:8px"><button class="btn" data-quiz="${u.id}">Проверить себя (${u.items.length})</button><button class="btn ghost" data-flashunit="${u.id}" style="width:auto" aria-label="Карточки">${ic("cards")}</button></div>`;
 }
+// шаги урока: слова → диалог → собери фразу → проверка
+function lessonSteps(u, cur) {
+  const st = [["words", "Слова", "", true, unitDone(u) > 0]];
+  if (window.DIALOGS[u.id]) st.push(["dialog", "Диалог", `data-dialog="${u.id}"`, true, S.claimed["dlg:" + u.id]]);
+  if (buildItems(u).length >= 2) st.push(["build", "Фразы", `data-build="${u.id}"`, true, S.claimed["bld:" + u.id]]);
+  st.push(["quiz", "Проверка", `data-quiz="${u.id}"`, true, unitDone(u) === u.items.length]);
+  return `<div class="steps4">${st.map(([k, t, attr, , ok], i) => `<button class="st4 ${k === cur ? "on" : ""} ${ok ? "ok" : ""}" ${k === cur ? "" : attr || `data-unit="${u.id}"`}><span class="n">${ok ? ic("check") : i + 1}</span>${t}</button>`).join("")}</div>`;
+}
 const exHtml = (w) => w.ex.length ? `<div class="ex">${w.ex.map(([k, r]) => `<div><b>${esc(k)}</b><br><span class="muted">${esc(r)}</span></div>`).join("")}</div>` : "";
+
+/* ---------- диалог-сцена ---------- */
+const SCENE_ICON = { hello: "home", polite: "bus", meet: "users", ask: "building", shop: "bag", town: "car", food: "cup" };
+const withName = (t) => t.replace(/%NAME%/g, (S && S.name ? S.name : "...").replace(/[{}\[\]]/g, ""));
+function startDialog(id) {
+  const dlg = window.DIALOGS[id];
+  go({ name: "dialog", id, pos: 0, shown: [], typing: false, wrong: 0, opts: null, done: false });
+  dialogAdvance(dlg);
+}
+function dialogAdvance(dlg) {
+  const r = route; if (!r || r.name !== "dialog") return;
+  const line = dlg.lines[r.pos];
+  if (!line) { r.done = true; r.opts = null; renderDialog(); return; }
+  if (line.me) { r.opts = shuffle(line.me.map((t, i) => ({ t: withName(t), ok: i === 0 }))); renderDialog(); return; }
+  r.typing = true; r.opts = null; renderDialog();
+  setTimeout(() => {
+    if (route !== r) return;
+    r.typing = false; r.shown.push({ who: "them", t: withName(line.kz) }); r.pos++;
+    renderDialog(); setTimeout(() => route === r && dialogAdvance(dlg), 350);
+  }, 750);
+}
+function renderDialog() {
+  const r = route, dlg = window.DIALOGS[r.id], u = window.UNITS.find((x) => x.id === r.id);
+  const them = dlg.them, iconName = SCENE_ICON[r.id] || "chat";
+  const fresh = r.animated || 0;
+  const bubble = (m, i) => m.who === "them"
+    ? `<div class="msg ${i >= fresh ? "in" : ""}"><div class="mono" style="width:34px;height:34px;font-size:13px">${esc(initials(them.name))}</div><div><div class="who2">${esc(them.name)}</div><div class="bub">${storyHtml(m.t)}</div></div></div>`
+    : `<div class="msg me ${i >= fresh ? "in" : ""}">${ava(S, "width:34px;height:34px;font-size:14px")}<div class="bub">${storyHtml(m.t)}</div></div>`;
+  $app.innerHTML = `
+    <div class="top"><button class="back" data-act="home">←</button><div class="grow"><h1 style="font-size:22px">${esc(u.title)}</h1></div></div>
+    ${lessonSteps(u, "dialog")}
+    <div class="card scene-card"><div class="big">${ic(iconName)}</div><div class="row"><div class="round-ic">${ic(iconName)}</div><div class="grow"><b>${esc(dlg.title)}</b><div class="small muted">${esc(dlg.place)} · собеседник: ${esc(them.name)}, ${esc(them.role)}</div></div></div>
+      <div class="small muted" style="margin-top:8px">Выбирай ответ. Зажми слово — увидишь перевод.</div></div>
+    <div class="chat">${r.shown.map(bubble).join("")}${r.typing ? `<div class="msg in"><div class="mono" style="width:34px;height:34px;font-size:13px">${esc(initials(them.name))}</div><div class="bub typing"><i></i><i></i><i></i></div></div>` : ""}</div>
+    ${r.opts ? `<div class="answers">${r.opts.map((o, i) => `<button class="dopt" data-dopt="${i}">${storyHtml(o.t)}</button>`).join("")}</div>` : ""}
+    ${r.done ? `<div class="card center" style="margin-top:14px"><div class="badge-ic" style="margin-top:6px">${ic("chat")}</div><b>Диалог пройден!</b><div class="small muted" style="margin:4px 0 12px">Ошибок: ${r.wrong}${r.bonus ? ` · +${r.bonus} очков` : ""}</div>
+      ${buildItems(u).length >= 2 ? `<button class="btn" data-build="${u.id}">Дальше: собери фразы</button><div style="height:8px"></div>` : `<button class="btn" data-quiz="${u.id}">Дальше: проверка</button><div style="height:8px"></div>`}
+      <button class="btn ghost" data-dialog="${u.id}">Пройти ещё раз</button></div>` : ""}`;
+  r.animated = r.shown.length;
+  requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }));
+}
+function dialogPick(i, btn) {
+  const r = route, dlg = window.DIALOGS[r.id], o = r.opts[i], line = dlg.lines[r.pos];
+  if (!o.ok) { r.wrong++; btn.classList.remove("bad"); void btn.offsetWidth; btn.classList.add("bad"); toast(line.hint || "Подумай ещё"); return; }
+  r.shown.push({ who: "me", t: o.t }); r.pos++; r.opts = null;
+  if (r.pos >= dlg.lines.length && !S.claimed["dlg:" + r.id]) { S.claimed["dlg:" + r.id] = 1; r.bonus = r.wrong === 0 ? 20 : 15; addXP(r.bonus); bump("d"); save(); push(); }
+  renderDialog(); setTimeout(() => route === r && dialogAdvance(dlg), 400);
+}
+
+/* ---------- собери фразу ---------- */
+const phraseTokens = (kz) => kz.replace(/\.\.\./g, " ").replace(/…/g, " ").trim().split(/\s+/).filter(Boolean);
+function buildItems(u) { return u.items.filter((w) => phraseTokens(w.kz).length >= 2); }
+function startBuild(id) {
+  const u = window.UNITS.find((x) => x.id === id), items = shuffle(buildItems(u)).slice(0, 5);
+  const r = { name: "build", id, items, i: 0, xp: 0, right: 0 };
+  buildSetup(r);
+  go(r);
+}
+function buildSetup(r = route) {
+  const u = window.UNITS.find((x) => x.id === r.id), w = r.items[r.i];
+  if (!w) return;
+  const toks = phraseTokens(w.kz);
+  const others = shuffle(buildItems(u).filter((x) => x.id !== w.id).flatMap((x) => phraseTokens(x.kz)).filter((t) => !toks.includes(t)));
+  const extra = [...new Set(others)].slice(0, Math.min(3, Math.max(2, Math.ceil(toks.length / 2))));
+  r.target = toks; r.pool = shuffle([...toks, ...extra]).map((t, k) => ({ t, k })); r.placed = []; r.state = null;
+}
+function renderBuild() {
+  const r = route, u = window.UNITS.find((x) => x.id === r.id), w = r.items[r.i];
+  if (!w) {
+    $app.innerHTML = `<div class="top"><button class="back" data-act="home">←</button><div class="grow"><h1 style="font-size:22px">${esc(u.title)}</h1></div></div>${lessonSteps(u, "build")}
+      <div class="card center"><div class="badge-ic" style="margin-top:6px">${ic("puzzle")}</div><b>Фразы собраны: ${r.right} из ${r.items.length}</b><div class="small muted" style="margin:4px 0 12px">${r.xp ? `+${r.xp} очков` : "Очки — за фразы, собранные с первой попытки"}</div>
+      <button class="btn" data-quiz="${u.id}">Дальше: проверка</button><div style="height:8px"></div><button class="btn ghost" data-build="${u.id}">Ещё раз</button></div>`;
+    return;
+  }
+  const placed = r.placed.map((k) => r.pool.find((p) => p.k === k));
+  $app.innerHTML = `
+    <div class="top"><button class="back" data-act="home">←</button><div class="progress"><i style="width:${(r.i / r.items.length) * 100}%"></i></div><span class="small muted">${r.i + 1}/${r.items.length}</span></div>
+    ${lessonSteps(u, "build")}
+    <div class="card quizq" style="margin-top:0"><div class="label">Собери по-казахски</div><div class="big" style="font-size:24px">${esc(w.ru)}</div></div>
+    <div class="slot ${r.state || ""}">${placed.map((p) => `<button class="tile" data-back="${p.k}" ${r.state ? "disabled" : ""}>${esc(p.t)}</button>`).join("") || `<span class="small muted">Нажимай на слова ниже по порядку</span>`}</div>
+    <div class="pool">${r.pool.map((p) => `<button class="tile ${r.placed.includes(p.k) ? "used" : ""}" data-put="${p.k}" ${r.state ? "disabled" : ""}>${esc(p.t)}</button>`).join("")}</div>
+    ${r.state === "ok" ? `<div class="fb ok"><b>Дұрыс!</b> <span style="color:var(--brand)">${esc(w.tr)}</span>${w.note ? `<div class="small muted" style="margin-top:4px">${esc(w.note)}</div>` : ""}</div><button class="btn" data-act="build-next">Дальше</button>`
+      : r.state === "bad" ? `<div class="fb bad"><b>Правильно так:</b><div style="margin-top:4px;font-size:18px">${esc(w.kz)}</div><div class="small" style="color:var(--brand)">${esc(w.tr)}</div></div><button class="btn" data-act="build-next">Дальше</button>`
+      : `<button class="btn" data-act="build-check" ${r.placed.length ? "" : "disabled"}>Проверить</button>`}`;
+}
+function buildCheck() {
+  const r = route, w = r.items[r.i];
+  const got = r.placed.map((k) => r.pool.find((p) => p.k === k).t).join(" ");
+  r.state = got === r.target.join(" ") ? "ok" : "bad";
+  if (r.state === "ok") {
+    r.right++;
+    const key = "bld:" + w.id;
+    if (!S.claimed[key]) { S.claimed[key] = 1; addXP(5); bump("r"); r.xp += 5; save(); }
+  }
+  renderBuild();
+}
 
 /* ---------- алфавит (справочник) ---------- */
 const ABC = "А Ә Б В Г Ғ Д Е Ё Ж З И Й К Қ Л М Н Ң О Ө П Р С Т У Ұ Ү Ф Х Һ Ц Ч Ш Щ Ъ Ы І Ь Э Ю Я".split(" ");
@@ -1077,6 +1223,11 @@ document.addEventListener("click", async (e) => {
   if (d.tab2) { if (d.tab2 === "rank") { tab = "me"; ptab = "rank"; pull().then(() => !route && render()); } else tab = d.tab2; route = null; render(); return window.scrollTo(0, 0); }
   if (d.grade) return gradeFlash(d.grade === "1");
   if (d.story) return go({ name: "story", id: d.story, active: 0 });
+  if (d.dialog) return startDialog(d.dialog);
+  if (d.dopt) return dialogPick(+d.dopt, t);
+  if (d.build) return startBuild(d.build);
+  if (d.put !== undefined && route && route.name === "build") { route.placed.push(+d.put); return renderBuild(); }
+  if (d.back !== undefined && route && route.name === "build") { route.placed = route.placed.filter((k) => k !== +d.back); return renderBuild(); }
   if (d.tr) { const el = document.getElementById("tr" + d.tr); el.hidden = !el.hidden; t.textContent = el.hidden ? "Перевод абзаца" : "Скрыть перевод"; return; }
   if (d.qa) {
     const [qi, oi] = d.qa.split(":").map(Number), st = window.STORIES.find((x) => x.id === route.id), q = st.quiz[qi];
@@ -1122,6 +1273,8 @@ document.addEventListener("click", async (e) => {
     case "quit-flash": route = null; push(); return render();
     case "admin": await pull(); return go({ name: "admin" });
     case "abc": return go({ name: "abc" });
+    case "build-check": return buildCheck();
+    case "build-next": { route.i++; buildSetup(); renderBuild(); return window.scrollTo(0, 0); }
     case "story-done": {
       const st = window.STORIES.find((x) => x.id === route.id);
       if (!S.stories[st.id]) { S.stories[st.id] = 1; addXP(15); bump("s"); save(); push(); toast("Керемет! +15 к марафону"); }

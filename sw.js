@@ -1,6 +1,6 @@
 // Офлайн-режим: приложение открывается без интернета.
-const CACHE = "soile-v7";
-const FILES = ["./", "index.html", "data.js", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "bg-portrait.webp", "bg-landscape.webp", "earth.js", "stories.js"];
+const CACHE = "soile-v8";
+const FILES = ["./", "index.html", "data.js", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "bg-portrait.webp", "bg-landscape.webp", "earth.js", "stories.js", "dialogs.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
