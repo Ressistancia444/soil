@@ -230,6 +230,12 @@ function headers(extra) {
   return h;
 }
 const API = () => CFG.SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/soile_players";
+async function rpc(fn, body) { // вызов функции в Supabase (для админки)
+  const r = await fetch(CFG.SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && data.message) || "HTTP " + r.status);
+  return data;
+}
 
 function toRow() { return { id: S.id, name: S.name, emoji: S.emoji, data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
@@ -245,23 +251,39 @@ function mergeInto(local, remote) { // если один человек игра
 }
 async function pull() {
   if (!ONLINE) return;
+  const started = Date.now();
   try {
     const r = await fetch(API() + "?select=*", { headers: headers(), cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     players = (await r.json()).map(fromRow);
     syncState = "ok";
-    if (S) { const mine = players.find((p) => p.id === S.id); if (mine) { mergeInto(S, mine); store.set(S); } }
+    if (S) {
+      const mine = players.find((p) => p.id === S.id);
+      if (mine) { mergeInto(S, mine); store.set(S); }
+      // профиль уже был на сервере, а теперь его нет — значит, админ его удалил
+      else if (S.syncedAt && S.syncedAt < started) accountDeleted();
+    }
   } catch (e) { syncState = "err"; }
+}
+function accountDeleted() {
+  clearTimeout(pushTimer);
+  S = null; route = null; tab = "learn";
+  try { localStorage.removeItem(LS); } catch {}
+  ob = { name: "", emoji: "🦅", picking: false };
+  toast("Твой профиль удалён администратором. Можно создать новый.");
+  render();
 }
 let pushTimer = null;
 function schedulePush() { if (!ONLINE || !S) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); }
 async function push() {
   if (!ONLINE || !S) return;
   clearTimeout(pushTimer);
+  const me = S;
   try {
     const r = await fetch(API(), { method: "POST", headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([toRow()]), keepalive: true });
     if (!r.ok) throw new Error(r.status);
     syncState = "ok";
+    if (S === me) { S.syncedAt = Date.now(); store.set(S); }
   } catch (e) { syncState = "err"; }
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) push(); else if (S) pull().then(() => { if (tab === "rank" && !route) render(); }); });
@@ -318,7 +340,7 @@ function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash"));
   $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && !route));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash }[route.name]();
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "cards") renderCards(); else if (tab === "rank") renderRank(); else renderMe();
 }
 
@@ -605,7 +627,28 @@ function renderMe() {
       <b>Значок</b><div class="emojis">${EMOJIS.map((e) => `<button data-emo2="${e}" class="${e === S.emoji ? "on" : ""}">${e}</button>`).join("")}</div>
       <button class="btn ghost" data-act="save-name">Сохранить</button>
     </div>
-    <p class="small muted center" style="margin-top:16px">Синхронизация: ${{ off: "выключена (рейтинг только на этом телефоне)", ok: "✓ работает", err: "нет связи, отправим позже", "…": "…" }[syncState]}<br>${kkVoice ? "🔊 Казахский голос найден" : "Казахского голоса в телефоне нет — ориентируйся на подсказки произношения"}</p>`;
+    <p class="small muted center" style="margin-top:16px">Синхронизация: ${{ off: "выключена (рейтинг только на этом телефоне)", ok: "✓ работает", err: "нет связи, отправим позже", "…": "…" }[syncState]}<br>${kkVoice ? "🔊 Казахский голос найден" : "Казахского голоса в телефоне нет — ориентируйся на подсказки произношения"}</p>
+    ${ONLINE ? `<p class="center"><button class="linkbtn small" data-act="admin">⚙️ Управление участниками</button></p>` : ""}`;
+}
+
+/* ---------- админка ---------- */
+let adminPin = null; // хранится только в памяти, пока открыта вкладка
+function renderAdmin() {
+  if (!adminPin) {
+    $app.innerHTML = `
+      <div class="top"><button class="back" data-act="home">←</button><h1>Управление</h1></div>
+      <p class="muted">Только для администратора. Пароль задаётся в Supabase (см. ИНСТРУКЦИЯ.md).</p>
+      <div class="card"><b>Пароль администратора</b>
+        <input class="field" id="apin" type="password" autocomplete="current-password" style="margin:10px 0 12px">
+        <button class="btn" data-act="admin-login">Войти</button></div>`;
+    return;
+  }
+  const list = players.slice().sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  $app.innerHTML = `
+    <div class="top"><button class="back" data-act="home">←</button><h1>Участники</h1></div>
+    <p class="muted">Удалённый человек пропадёт из рейтинга. Если он снова откроет приложение, его попросят создать профиль заново.</p>
+    ${list.length ? list.map((p) => `<div class="card player"><div class="ava">${esc(p.emoji)}</div><div class="grow"><div class="pname">${esc(p.name)}${S && p.id === S.id ? " <span class='small muted'>(ты)</span>" : ""}</div><div class="small muted">📚${learnedCount(p)} · ⭐${totalXP(p.days)} · ${activeDays(p.days)} дн.</div></div><button class="btn ghost" style="width:auto;padding:10px 14px;color:var(--bad)" data-del="${esc(p.id)}">🗑</button></div>`).join("") : `<p class="muted center">Участников пока нет.</p>`}
+    <p class="center"><button class="linkbtn" data-act="admin-logout">Выйти из режима админа</button></p>`;
 }
 
 /* ================== клики ================== */
@@ -622,6 +665,14 @@ document.addEventListener("click", async (e) => {
   if (d.rank) { rankMode = d.rank; return renderRank(); }
   if (d.tab2) { tab = d.tab2; route = null; if (tab === "rank") pull().then(render); render(); return window.scrollTo(0, 0); }
   if (d.grade) return gradeFlash(d.grade === "1");
+  if (d.del) {
+    const p = players.find((x) => x.id === d.del); if (!p) return;
+    if (!confirm(`Удалить «${p.name}»? Очки, слова и кубки пропадут навсегда.`)) return;
+    try { await rpc("soile_delete_player", { p_pin: adminPin, p_id: p.id }); toast(`${p.name} удалён(а)`); }
+    catch (err) { toast("Не получилось: " + err.message); }
+    if (S && p.id === S.id) { S.syncedAt = 1; }
+    await pull(); return route && route.name === "admin" ? renderAdmin() : render();
+  }
   if (d.flashunit) { const u = window.UNITS.find((x) => x.id === d.flashunit); return startFlash(shuffle(u.items.map((w) => w.id)), u.title); }
   if (d.flashblock) {
     const b = window.BLOCKS.find((x) => x.id === d.flashblock), items = b.units.flatMap((u) => u.items);
@@ -647,6 +698,15 @@ document.addEventListener("click", async (e) => {
     case "flash-due": return startFlash(shuffle(dueIds()).slice(0, 30), "Повторение");
     case "flip": route.flipped = true; return renderFlash();
     case "quit-flash": route = null; push(); return render();
+    case "admin": await pull(); return go({ name: "admin" });
+    case "admin-login": {
+      const pin = document.getElementById("apin").value;
+      if (!pin) return;
+      try { if (await rpc("soile_is_admin", { p_pin: pin })) { adminPin = pin; await pull(); return renderAdmin(); } toast("Неверный пароль"); }
+      catch (err) { toast("Админка не настроена в Supabase"); }
+      return;
+    }
+    case "admin-logout": adminPin = null; return history.back();
     case "refresh": await pull(); toast(syncState === "ok" ? "Обновлено" : "Нет связи"); return renderRank();
     case "save-name": { const v = document.getElementById("nm2").value.trim(); if (v) S.name = v; save(); push(); toast("Сохранено"); return renderMe(); }
   }
