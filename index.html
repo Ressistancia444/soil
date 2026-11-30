@@ -280,10 +280,13 @@ const $app = document.getElementById("app");
 const $nav = document.getElementById("nav");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n).padStart(2, "0");
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// «Сейчас» по часам сервера: перевод даты в телефоне не сбрасывает лимиты и не переносит очки
+let clockOffset = 0;
+const nowDate = () => new Date(Date.now() + clockOffset);
+const dayKey = (d = nowDate()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseDay = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const weekKey = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return dayKey(x); };
+const weekKey = (d = nowDate()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return dayKey(x); };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const fmtDay = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 const weekLabel = (wk) => { const s = parseDay(wk), e = addDays(s, 6); return s.getMonth() === e.getMonth() ? `${s.getDate()}–${e.getDate()} ${MONTHS[e.getMonth()]}` : `${fmtDay(s)} – ${fmtDay(e)}`; };
@@ -459,6 +462,8 @@ if (S && !S.srs) S.srs = {};
 if (S && !S.stories) S.stories = {};
 if (S && !S.log) S.log = {};
 if (S && !S.claimed) S.claimed = {};
+// rv — за какие слова сегодня уже дали очки за повторение, miss — какие новые слова сегодня были с ошибкой
+function todayOnly(m) { const t = dayKey(), o = {}; for (const [k, v] of Object.entries(m || {})) if (v === t) o[k] = v; return o; }
 let players = [];    // все игроки с сервера
 let tab = "learn";
 let rankMode = "week";
@@ -469,18 +474,25 @@ function learnedCount(p = S) { return Object.keys(p.learned || {}).filter((k) =>
 function totalXP(days) { return Object.values(days || {}).reduce((a, b) => a + b, 0); }
 function weekXP(days, wk = weekKey()) { let s = 0; const st = parseDay(wk); for (let i = 0; i < 7; i++) s += (days || {})[dayKey(addDays(st, i))] || 0; return s; }
 function streak(days) {
-  days = days || {}; let d = new Date(); if (!days[dayKey(d)]) d = addDays(d, -1);
+  days = days || {}; let d = nowDate(); if (!days[dayKey(d)]) d = addDays(d, -1);
   let n = 0; while (days[dayKey(d)]) { n++; d = addDays(d, -1); } return n;
 }
 function activeDays(days) { return Object.values(days || {}).filter((v) => v > 0).length; }
 function addXP(n) { const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; }
 // журнал по дням для испытаний: w — новые слова, r — повторения, u — разделы, s — истории
 // очки за повторение одного слова — не чаще раза в день (чтобы нельзя было накручивать по кругу)
+const REVIEW_CAP = 60; // за повторения не больше 60 очков в день: главное — учить новое
 function reviewXP(id) {
-  S.rv = S.rv || {}; const today = dayKey();
+  S.rv = todayOnly(S.rv); const today = dayKey();
   if (S.rv[id] === today) return 0;
-  S.rv[id] = today; addXP(3); bump("r"); return 3;
+  S.rv[id] = today;
+  const given = (((S.log || {})[today] || {}).r || 0) * 3;
+  if (given >= REVIEW_CAP) return 0;
+  addXP(3); bump("r"); return 3;
 }
+// 1. новое слово с ошибкой сегодня засчитывается только завтра
+const missedToday = (id) => (S.miss || {})[id] === dayKey();
+function markMiss(id) { S.miss = todayOnly(S.miss); S.miss[id] = dayKey(); }
 function bump(f, n = 1) { const k = dayKey(); S.log = S.log || {}; const d = (S.log[k] = S.log[k] || {}); d[f] = (d[f] || 0) + n; }
 
 /* ================== синхронизация (Supabase) ================== */
@@ -500,24 +512,32 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {} }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss) }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
   for (const [k, v] of Object.entries(remote.days)) if (typeof v === "number" && v > (local.days[k] || 0)) local.days[k] = v;
   local.stories = local.stories || {}; for (const k of Object.keys(remote.stories || {})) local.stories[k] = 1;
   local.claimed = local.claimed || {}; for (const k of Object.keys(remote.claimed || {})) local.claimed[k] = 1;
+  local.rv = Object.assign(todayOnly(remote.rv), todayOnly(local.rv)); local.miss = Object.assign(todayOnly(remote.miss), todayOnly(local.miss));
   local.log = local.log || {};
   for (const [day, v] of Object.entries(remote.log || {})) { if (!v || typeof v !== "object") continue; const l = (local.log[day] = local.log[day] || {}); for (const [f, n] of Object.entries(v)) if (typeof n === "number" && n > (l[f] || 0)) l[f] = n; }
   for (const [k, v] of Object.entries(remote.srs)) { const l = local.srs[k]; if (v && typeof v.b === "number" && (!l || v.b > l.b)) local.srs[k] = { b: v.b, due: String(v.due) }; }
 }
+async function syncClock() { // разница между часами телефона и сервера
+  try {
+    const t0 = Date.now(), srv = await Promise.race([rpc("soile_now", {}), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 4000))]), t1 = Date.now();
+    const ms = Date.parse(srv); if (!isNaN(ms)) clockOffset = ms - (t0 + t1) / 2;
+  } catch (e) { /* функции на сервере нет — живём по часам телефона */ }
+}
 async function pull() {
   if (!ONLINE) return;
+  if (!pull.clock) { pull.clock = 1; await syncClock(); }
   const started = Date.now();
   try {
     const r = await fetch(API() + "?select=*", { headers: headers(), cache: "no-store" });
@@ -640,7 +660,7 @@ function dueIds() { // выученные слова, которые пора п
 function srsGrade(id, ok) {
   const cur = S.srs[id] || { b: 0 };
   const b = ok ? Math.min(cur.b + 1, INTERVALS.length - 1) : 0;
-  S.srs[id] = { b, due: dayKey(addDays(new Date(), INTERVALS[b])) };
+  S.srs[id] = { b, due: dayKey(addDays(nowDate(), INTERVALS[b])) };
 }
 
 /* ---------- главная: роадмап ---------- */
@@ -690,7 +710,7 @@ function renderUnit() {
 function lessonSteps(u, cur) {
   const st = [["words", "Слова", "", true, unitDone(u) > 0]];
   if (window.DIALOGS[u.id]) st.push(["dialog", "Диалог", `data-dialog="${u.id}"`, true, S.claimed["dlg:" + u.id]]);
-  if (buildItems(u).length >= 2) st.push(["build", "Фразы", `data-build="${u.id}"`, true, S.claimed["bld:" + u.id]]);
+  if (buildItems(u).length >= 2) st.push(["build", "Фразы", `data-build="${u.id}"`, true, buildItems(u).every((w) => S.claimed["bld:" + w.id])]);
   st.push(["quiz", "Проверка", `data-quiz="${u.id}"`, true, unitDone(u) === u.items.length]);
   return `<div class="steps4">${st.map(([k, t, attr, , ok], i) => `<button class="st4 ${k === cur ? "on" : ""} ${ok ? "ok" : ""}" ${k === cur ? "" : attr || `data-unit="${u.id}"`}><span class="n">${ok ? ic("check") : i + 1}</span>${t}</button>`).join("")}</div>`;
 }
@@ -740,7 +760,7 @@ function dialogPick(i, btn) {
   const r = route, dlg = window.DIALOGS[r.id], o = r.opts[i], line = dlg.lines[r.pos];
   if (!o.ok) { r.wrong++; btn.classList.remove("bad"); void btn.offsetWidth; btn.classList.add("bad"); toast(line.hint || "Подумай ещё"); return; }
   r.shown.push({ who: "me", t: o.t }); r.pos++; r.opts = null;
-  if (r.pos >= dlg.lines.length && !S.claimed["dlg:" + r.id]) { S.claimed["dlg:" + r.id] = 1; r.bonus = r.wrong === 0 ? 20 : 15; addXP(r.bonus); bump("d"); save(); push(); }
+  if (r.pos >= dlg.lines.length && !S.claimed["dlg:" + r.id]) { S.claimed["dlg:" + r.id] = 1; r.bonus = r.wrong === 0 ? 20 : r.wrong <= 2 ? 10 : 5; addXP(r.bonus); bump("d"); save(); push(); }
   renderDialog(); setTimeout(() => route === r && dialogAdvance(dlg), 400);
 }
 
@@ -784,11 +804,10 @@ function buildCheck() {
   const r = route, w = r.items[r.i];
   const got = r.placed.map((k) => r.pool.find((p) => p.k === k).t).join(" ");
   r.state = got === r.target.join(" ") ? "ok" : "bad";
-  if (r.state === "ok") {
-    r.right++;
-    const key = "bld:" + w.id;
-    if (!S.claimed[key]) { S.claimed[key] = 1; addXP(5); bump("r"); r.xp += 5; save(); }
-  }
+  const key = "bld:" + w.id, first = !S.claimed[key];
+  S.claimed[key] = 1; // очки — только за первую попытку собрать эту фразу
+  if (r.state === "ok") { r.right++; if (first) { addXP(5); r.xp += 5; } }
+  save();
   renderBuild();
 }
 
@@ -857,7 +876,9 @@ function renderStory() {
     ${st.quiz.map((q, qi) => `<div class="card para"><div class="kzt" style="font-size:17px">${storyHtml(q.q)}</div><div>${q.options.map((o, oi) => {
       const ans = route.answers[qi], cls = ans === undefined ? "" : oi === q.answer ? "ok" : oi === ans ? "bad" : "";
       return `<button class="qopt ${cls}" data-qa="${qi}:${oi}" ${ans !== undefined ? "disabled" : ""}>${storyHtml(o)}</button>`; }).join("")}</div></div>`).join("")}
-    <button class="btn" data-act="story-done" style="margin-top:6px">${S.stories[st.id] ? "Прочитано ✓" : "Прочитал(а) · +15"}</button>`;
+    ${(() => { const all = st.quiz.every((q, qi) => route.answers[qi] !== undefined || S.stories[st.id + ":q" + qi]);
+      return S.stories[st.id] ? `<button class="btn" data-act="story-done" style="margin-top:6px">Прочитано ✓</button>`
+        : `<button class="btn" data-act="story-done" style="margin-top:6px" ${all ? "" : "disabled"}>${all ? "Прочитал(а) · +15" : "Ответь на вопросы, чтобы закончить"}</button>`; })()}`;
   storySync();
 }
 // карта меняется, когда абзац доходит до середины экрана: последний абзац, чей верх выше 45% высоты
@@ -982,7 +1003,7 @@ ${!f.flipped || f.check ? `      <div class="face front card">
         ${w.ex.length ? `<div class="lbl">Как используют</div>${exHtml(w)}` : ""}
       </div>`}
     </div>
-    ${f.check ? `<div class="card" style="padding:14px"><b>Проверим: что значит «${esc(w.kz)}»?</b><div class="small muted" style="margin-top:2px">Новое слово засчитается, если выберешь верно</div>${f.check.opts.map((o, i) => `<button class="opt" style="margin:10px 0 0" data-fcheck="${i}">${esc(o.ru)}</button>`).join("")}</div>`
+    ${f.check ? `<div class="card" style="padding:14px"><b>Проверим: что значит «${esc(w.kz)}»?</b><div class="small muted" style="margin-top:2px">${S.learned[f.check.id] ? "Очки за повторение — если выберешь верно" : "Новое слово засчитается, если выберешь верно"}</div>${f.check.opts.map((o, i) => `<button class="opt" style="margin:10px 0 0" data-fcheck="${i}">${esc(o.ru)}</button>`).join("")}</div>`
       : f.flipped ? `<div class="grade"><button class="btn bad" data-grade="0">Не помню</button><button class="btn good" data-grade="1">Помню</button></div>` : `<button class="btn ghost" data-act="flip">Показать ответ</button>`}`;
   const card = document.getElementById("flash");
   card.addEventListener("click", (e) => { if (e.target.closest("[data-say]") || route.check) return; route.flipped = !route.flipped; renderFlash(); });
@@ -990,8 +1011,8 @@ ${!f.flipped || f.check ? `      <div class="face front card">
 function gradeFlash(ok) {
   const f = route, id = f.deck[f.i];
   f.failed = f.failed || {};
-  if (ok && !S.learned[id] && !f.failed[id]) {
-    // новое слово: «помню» проверяем — выбери перевод из трёх
+  if (ok && !f.failed[id] && !(S.learned[id] ? false : missedToday(id))) {
+    // «помню» проверяем: выбери перевод из трёх
     const pool = shuffle(ALL.filter((w) => w.id !== id && w.ru !== BY_ID[id].ru)).slice(0, 2);
     f.check = { id, opts: shuffle([BY_ID[id], ...pool]).map((w) => ({ ru: w.ru, ok: w.id === id })) };
     return renderFlash();
@@ -1003,11 +1024,12 @@ function flashResult(ok) {
   if (ok) {
     f.good++;
     if (f.failed[id]) { /* карточка вернулась после ошибки: без очков */ }
-    else if (!S.learned[id]) { S.learned[id] = 1; srsGrade(id, true); addXP(10); bump("w"); f.xp += 10; f.newly++; }
+    else if (!S.learned[id]) { if (!missedToday(id)) { S.learned[id] = 1; srsGrade(id, true); addXP(10); bump("w"); f.xp += 10; f.newly++; } }
     else { srsGrade(id, true); f.xp += reviewXP(id); }
   } else {
     f.again++;
     if (!f.failed[id] && S.learned[id]) srsGrade(id, false);
+    if (!S.learned[id]) markMiss(id);
     f.failed[id] = 1;
     f.deck.push(id); // покажем ещё раз в конце, уже без очков
   }
@@ -1064,7 +1086,7 @@ function answer(id) {
     if (q.firstTry[cur.w.id] === undefined) q.firstTry[cur.w.id] = true;
     // очки и «выучено» — только за верный ответ с первой попытки
     if (q.firstTry[cur.w.id]) {
-      if (!S.learned[cur.w.id]) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); bump("w"); q.xp += 10; q.newly++; }
+      if (!S.learned[cur.w.id]) { if (!missedToday(cur.w.id)) { S.learned[cur.w.id] = 1; srsGrade(cur.w.id, true); addXP(10); bump("w"); q.xp += 10; q.newly++; } else q.later = (q.later || 0) + 1; }
       else q.xp += reviewXP(cur.w.id);
       save();
     }
@@ -1072,6 +1094,7 @@ function answer(id) {
   } else {
     q.mistakes++;
     if (q.firstTry[cur.w.id] === undefined) { q.firstTry[cur.w.id] = false; q.missed++; }
+    if (!S.learned[cur.w.id]) markMiss(cur.w.id);
     if (S.learned[cur.w.id]) { srsGrade(cur.w.id, false); save(); } // выученное, но забытое — вернётся в карточки сегодня
     q.items.push({ w: cur.w, dir: cur.dir === "kz" ? "ru" : "kz", retry: true }); // повторим в конце, уже без очков
   }
@@ -1095,7 +1118,8 @@ function renderResult() {
     <div class="badge-ic">${ic(perfect ? "trophy" : "check")}</div>
     <h1 class="center">${perfect ? "Керемет! Без ошибок!" : "Жарайсың! Готово!"}</h1>
     <p class="center muted">${q.newly ? `Засчитано новых слов: ${q.newly} · ` : ""}Ошибок: ${q.mistakes}${q.unitBonus ? ` · раздел выучен: +${q.unitBonus}` : ""}</p>
-    ${q.missed ? `<div class="card small" style="margin-top:10px">${q.missed} ${plural(q.missed, "слово не засчитано", "слова не засчитаны", "слов не засчитано")} из-за ошибок. ${q.review ? "Они вернутся в карточки." : "Пройди раздел ещё раз, чтобы выучить их."}</div>` : ""}
+    ${q.missed ? `<div class="card small" style="margin-top:10px">${q.missed} ${plural(q.missed, "слово не засчитано", "слова не засчитаны", "слов не засчитано")} из-за ошибок. ${q.review ? "Они вернутся в карточки." : "Их можно будет засчитать завтра — повтори раздел."}</div>` : ""}
+    ${q.later ? `<div class="card small" style="margin-top:10px">${q.later} ${plural(q.later, "слово", "слова", "слов")} сегодня уже были с ошибкой — засчитаем завтра.</div>` : ""}
     <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${q.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
     ${nextU ? `<button class="btn" data-unit="${nextU.id}">Дальше: ${esc(nextU.title)}</button><div style="height:10px"></div>` : ""}
     <button class="btn ghost" data-act="home">На главную</button>`;
@@ -1104,7 +1128,7 @@ function renderResult() {
 /* ---------- рейтинг ---------- */
 function rankHtml() {
   const list = allPlayers(), hof = hallOfFame(list), wk = weekKey();
-  const daysLeft = 7 - ((new Date().getDay() + 6) % 7) - 1;
+  const daysLeft = 7 - ((nowDate().getDay() + 6) % 7) - 1;
   const val = (p) => rankMode === "week" ? weekXP(p.days) : rankMode === "all" ? totalXP(p.days) : learnedCount(p);
   const unitLbl = rankMode === "words" ? "слов" : "очков";
   const sorted = list.map((p) => ({ p, v: val(p) })).sort((a, b) => b.v - a.v);
@@ -1129,7 +1153,7 @@ function rankHtml() {
     <h2>Зал славы</h2>
     <div class="card">${hof.length ? hof.slice(0, 12).map((w) => `<div class="hof"><span class="muted">${weekLabel(w.week)}</span><span>${w.rank.slice(0, 3).map((x, i) => `${i + 1}. ${esc(x.p.name)}`).join(" &nbsp; ")}</span></div>`).join("") : `<div class="muted small">Первые кубки разыграем в конце этой недели. Неделя — с понедельника по воскресенье.</div>`}</div>
     <h2>Правила</h2>
-    <div class="card small" style="display:grid;gap:6px"><div>Новое слово — <b>+10</b>, только если ответил верно с первой попытки. Слово с ошибкой не засчитывается.</div><div>Карточка или повторение — <b>+3</b></div><div>Раздел выучен целиком — <b>+20</b> один раз, без ошибок — ещё <b>+10</b></div><div>Каждую неделю (пн–вс) — новый марафон. Кто наберёт больше очков к воскресенью, получает кубок; 2-е и 3-е места тоже попадают в зал славы.</div><div>Серия — сколько дней подряд ты занимался.</div></div>`;
+    <div class="card small" style="display:grid;gap:6px"><div>Новое слово — <b>+10</b>, только если ответил верно с первой попытки. Слово с ошибкой не засчитывается.</div><div>Повторение выученного слова — <b>+3</b>, за каждое слово раз в день и не больше <b>60</b> очков в день. Слово с ошибкой можно засчитать только на следующий день.</div><div>Раздел выучен целиком — <b>+20</b> один раз, без ошибок — ещё <b>+10</b></div><div>Каждую неделю (пн–вс) — новый марафон. Кто наберёт больше очков к воскресенью, получает кубок; 2-е и 3-е места тоже попадают в зал славы.</div><div>Серия — сколько дней подряд ты занимался.</div></div>`;
 }
 
 /* ---------- испытания недели и месяца ---------- */
@@ -1153,7 +1177,7 @@ const CHAL_MONTH = [
 ];
 const REWARD = { week: 50, month: 150 };
 function periods() {
-  const now = new Date(), wk = weekKey(now), ws = parseDay(wk);
+  const now = nowDate(), wk = weekKey(now), ws = parseDay(wk);
   const ms = new Date(now.getFullYear(), now.getMonth(), 1), me = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   const wIdx = Math.round(ws.getTime() / (7 * 864e5)), mIdx = now.getFullYear() * 12 + now.getMonth();
   const pick = (pool, idx, n) => [...Array(n)].map((_, i) => pool[(idx * n + i * 2) % pool.length]).filter((c, i, a) => a.indexOf(c) === i);
@@ -1176,7 +1200,7 @@ function progressOf(p, ch, per) {
 function chalHtml() {
   const fam = allPlayers();
   return periods().map((per) => {
-    const left = Math.round((per.to - new Date(new Date().toDateString())) / 864e5);
+    const left = Math.round((per.to - new Date(nowDate().toDateString())) / 864e5);
     return `<h2 style="margin-top:14px">${per.title} <span class="small muted">· ${esc(per.label)} · осталось ${left + 1} ${plural(left + 1, "день", "дня", "дней")}</span></h2>
       ${per.list.map((ch) => {
         const mine = progressOf(S, ch, per), done = mine >= ch.goal, key = `${ch.id}@${per.key}`, got = S.claimed[key];
@@ -1266,8 +1290,11 @@ document.addEventListener("click", async (e) => {
     if (route.answers[qi] !== undefined) return;
     route.answers[qi] = oi;
     const key = st.id + ":q" + qi;
-    if (oi === q.answer && !S.stories[key]) { S.stories[key] = 1; addXP(3); save(); toast("Дұрыс! +3"); }
-    else if (oi !== q.answer) toast("Не совсем — правильный ответ подсвечен");
+    const first = !S.stories[key]; S.stories[key] = 1; // засчитывается только первая попытка
+    if (oi === q.answer && first) { addXP(3); toast("Дұрыс! +3"); }
+    else if (oi === q.answer) toast("Дұрыс!");
+    else toast("Не совсем — правильный ответ подсвечен");
+    save();
     const y = scrollY; renderStory(); scrollTo(0, y); return;
   }
   if (d.del) {
