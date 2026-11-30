@@ -586,18 +586,41 @@ function accountDeleted() {
 }
 let pushTimer = null;
 function schedulePush() { if (!ONLINE || !S) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200); }
-async function push() {
+async function push(retry) {
   if (!ONLINE || !S) return;
   clearTimeout(pushTimer);
   const me = S;
   try {
     const r = await fetch(API(), { method: "POST", headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([toRow()]), keepalive: true });
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) {
+      const msg = await r.text().catch(() => "");
+      // сервер не даёт менять дни старше недели: берём их с сервера и отправляем ещё раз
+      if (/старые дни/.test(msg) && !retry && S === me) { await pull(); if (S !== me) return; keepOldDaysFromServer(); return push(true); }
+      throw new Error(r.status);
+    }
     syncState = "ok";
     if (S === me) { S.syncedAt = Date.now(); store.set(S); }
   } catch (e) { syncState = "err"; }
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) push(); else if (S) pull().then(() => { if (tab === "me" && !route) render(); }); });
+function keepOldDaysFromServer() {
+  const d = nowDate(); d.setDate(d.getDate() - 7); const cut = dayKey(d);
+  const mine = players.find((p) => p.id === S.id), srv = (mine && mine.days) || {};
+  for (const k of Object.keys(S.days)) if (k < cut) { if (srv[k]) S.days[k] = srv[k]; else delete S.days[k]; }
+  store.set(S);
+}
+// подтягиваем прогресс с других устройств: при возврате в приложение и раз в минуту
+const progressSig = () => (S ? Object.keys(S.learned).length + "|" + JSON.stringify(S.days) + "|" + Object.keys(S.claimed || {}).length + "|" + Object.keys(S.stories || {}).length : "");
+async function refresh() {
+  if (!S || refresh.busy) return;
+  refresh.busy = 1;
+  const before = progressSig();
+  try { await pull(); } finally { refresh.busy = 0; }
+  const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if (!route && S && !typing && (tab === "me" || progressSig() !== before)) render();
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) push(); else refresh(); });
+window.addEventListener("focus", () => refresh());
+setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 window.addEventListener("online", () => push());
 
 function allPlayers() { // сервер + я (свежие локальные данные)
@@ -1380,6 +1403,11 @@ document.addEventListener("click", async (e) => {
     case "ob-go": {
       const name = (ob.name || "").trim();
       if (!name) { toast("Напиши своё имя"); return document.getElementById("nm").focus(); }
+      // такое имя уже есть: скорее всего, человек зашёл с другого устройства
+      const twin = players.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
+      if (twin && !confirm(`«${twin.name}» уже есть в рейтинге.\n\nЕсли это ты с другого устройства, нажми «Отмена» и войди со своим паролем: прогресс будет общим.\n\nСоздать отдельный новый профиль?`)) {
+        ob.picking = true; ob.pickId = twin.id; return renderOnboarding();
+      }
       let pin = null;
       if (ONLINE && PIN_OK) {
         const a = document.getElementById("pin1").value, b2 = document.getElementById("pin2").value;
