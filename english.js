@@ -103,7 +103,7 @@ function renderEn() {
     <div class="card" style="display:grid;gap:10px">${books.map((n, b) => `<div><div class="row small"><span class="grow">Книга ${b + 1}</span><span class="muted">${n} / ${EN_BOOK}</span></div><div class="bar"><i style="width:${(n / EN_BOOK) * 100}%"></i></div></div>`).join("")}</div>
     <div class="card small muted" style="margin-top:10px;display:grid;gap:6px">
       <div>Как в Anki: смотришь слово, вспоминаешь значение, открываешь ответ и честно оцениваешь себя. «Снова» — карточка вернётся через минуту, «Хорошо» и «Легко» — через несколько дней, и каждый раз интервал растёт.</div>
-      <div>Значения на простом английском, как в колоде. Очков в семейном соревновании английский пока не даёт.</div>
+      <div>На обороте: перевод, значение на простом английском и пример. Очков в семейном соревновании английский пока не даёт.</div>
     </div>`;
 }
 
@@ -130,7 +130,7 @@ function renderEnc() {
       <button class="btn" data-act="m-en">К колодам</button></div>`;
     return;
   }
-  const [word, ipa, meaning, ex] = window.EN_WORDS[idx], c = enState().c[idx];
+  const [word, ipa, meaning, ex, ru] = window.EN_WORDS[idx], c = enState().c[idx];
   const left = r.q.length - r.i, book = Math.floor(idx / EN_BOOK) + 1;
   const tag = !c || c[1] === 0 ? (c ? "изучаю" : "новое") : `интервал ${c[1]} д`;
   $app.innerHTML = `
@@ -140,6 +140,7 @@ function renderEnc() {
       <div class="enword">${esc(word)}</div>
       <div class="row" style="justify-content:center;gap:10px"><span class="muted">${esc(ipa ? "[" + ipa + "]" : "")}</span><button class="btn ghost ensnd" data-ens="${esc(word)}" aria-label="Послушать">${ic("volume")}</button></div>
       ${r.open ? `<div class="enback">
+        ${ru ? `<div class="enru">${esc(ru)}</div>` : ""}
         <div class="enmean">${esc(meaning)} <button class="linkbtn" data-ens="${esc(meaning)}">${ic("volume")}</button></div>
         <div class="enex">${enHi(ex)} <button class="linkbtn" data-ens="${esc(ex)}">${ic("volume")}</button></div>
       </div>` : ""}
