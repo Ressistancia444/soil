@@ -207,6 +207,18 @@ h2{font-size:18px;margin:22px 0 10px}
 .marathon{background:var(--gold-soft);border-color:transparent}
 .hof{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hof:last-child{border:0}
+.endeck{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0}.endeck.off{opacity:.55}
+.encount{min-width:44px;height:36px;padding:0 10px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:17px;background:rgba(255,255,255,.08)}.encount.hot{background:var(--brand);color:var(--brand-ink)}.endeck.off .encount{background:rgba(255,255,255,.05);color:var(--muted)}
+.encard{text-align:center;padding:18px 16px 22px;min-height:46vh;display:flex;flex-direction:column;gap:10px}
+.enword{font-size:38px;font-weight:800;margin-top:22px;word-break:break-word}
+.ensnd{width:auto;padding:6px 10px}.ensnd svg,.enback svg{width:18px;height:18px}
+.enback{border-top:1px solid var(--line);margin-top:10px;padding-top:14px;display:grid;gap:12px;text-align:left;font-size:17px;line-height:1.45}
+.enex{color:var(--muted)}.enex b{color:var(--brand)}.enback .linkbtn{padding:0 4px;vertical-align:middle}
+.engrade{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 12px);padding-top:10px}
+.engrade .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.engrade .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.engrade .g4 button{display:grid;gap:2px;padding:11px 2px;border-radius:14px;background:var(--card);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:inherit;font-size:15px}
+.engrade .g4 span{font-size:12px;color:var(--muted)}.engrade .g4 .bad b{color:var(--bad)}.engrade .g4 .ok b{color:var(--ok)}.engrade .g4 .easy b{color:var(--brand)}
 .trlv{margin-bottom:10px}.trbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.trbtns .btn{padding:11px}
 .numcheat{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:15px}.numcheat b{display:inline-block;min-width:44px;color:var(--brand)}
 .numshow{font-size:30px;font-weight:800;text-align:center;letter-spacing:.04em;padding:14px;border-radius:16px;border:1.5px dashed rgba(255,255,255,.22);margin:0 0 12px;min-height:66px}
@@ -285,6 +297,7 @@ h2{font-size:18px;margin:22px 0 10px}
 <script src="dialogs.js"></script>
 <script src="trainers.js" defer></script>
 <script src="duels.js" defer></script>
+<script src="english.js" defer></script>
 <script>
 "use strict";
 /* ================== утилиты ================== */
@@ -561,12 +574,12 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss), pin: S.pin || null, ...(typeof duelPrune === "function" ? { duels: duelPrune(S.duels), duelRes: duelPrune(S.duelRes) } : {}) }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss), pin: S.pin || null, en: S.en || {}, ...(typeof duelPrune === "function" ? { duels: duelPrune(S.duels), duelRes: duelPrune(S.duelRes) } : {}) }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), pin: d.pin && typeof d.pin === "object" ? d.pin : null, duels: obj(d.duels), duelRes: obj(d.duelRes), updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), pin: d.pin && typeof d.pin === "object" ? d.pin : null, duels: obj(d.duels), duelRes: obj(d.duelRes), en: obj(d.en), updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
@@ -578,6 +591,12 @@ function mergeInto(local, remote) { // если один человек игра
   if (rp && rp.reset && (!local.pin || (local.pin.at || 0) < rp.reset)) local.pin = null;
   else if (rp && rp.h && (!local.pin || (rp.at || 0) > (local.pin.at || 0))) local.pin = { h: rp.h, s: rp.s, at: rp.at };
   local.rv = Object.assign(todayOnly(remote.rv), todayOnly(local.rv)); local.miss = Object.assign(todayOnly(remote.miss), todayOnly(local.miss));
+  // английский: по каждой карточке берём ту версию, где больше повторений
+  const re = remote.en || {}, le = (local.en = local.en || {});
+  for (const f of ["c", "nd", "d"]) le[f] = le[f] || {};
+  le.cfg = le.cfg || re.cfg || {};
+  for (const [k, v] of Object.entries(re.c || {})) { const l = le.c[k]; if (Array.isArray(v) && v.length === 5 && (!l || v[3] > l[3] || (v[3] === l[3] && v[0] > l[0]))) le.c[k] = v; }
+  for (const f of ["nd", "d"]) for (const [k, v] of Object.entries(re[f] || {})) if (typeof v === "number" && v > (le[f][k] || 0)) le[f][k] = v;
   // дуэли: вызовы объединяем, результат берём самый продвинутый
   local.duels = Object.assign({}, remote.duels || {}, local.duels || {});
   local.duelRes = local.duelRes || {};
@@ -745,9 +764,9 @@ function render() {
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   // у профиля ещё нет пароля — сначала просим его придумать
   if (ONLINE && PIN_OK && !(S.pin && S.pin.h)) { $nav.hidden = true; return renderSetPin(true); }
-  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build" || route.name === "numtr" || route.name === "duel"));
-  $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc", "trainers"].includes(route.name))));
-  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, pin: () => renderSetPin(false), story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories, trainers: () => renderTrainers(), numtr: () => renderNumTr(), duel: () => renderDuelPlay() }[route.name]();
+  $nav.hidden = !!(route && (route.name === "quiz" || route.name === "flash" || route.name === "build" || route.name === "numtr" || route.name === "duel" || route.name === "enc"));
+  $nav.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && (!route || ["cards", "stories", "abc", "trainers", "en"].includes(route.name))));
+  if (route) return { unit: renderUnit, quiz: renderQuiz, result: renderResult, flash: renderFlash, admin: renderAdmin, abc: renderAbc, pin: () => renderSetPin(false), story: renderStory, dialog: renderDialog, build: renderBuild, cards: renderCards, stories: renderStories, trainers: () => renderTrainers(), numtr: () => renderNumTr(), duel: () => renderDuelPlay(), en: () => renderEn(), enc: () => renderEnc() }[route.name]();
   if (tab === "learn") renderLearn(); else if (tab === "menu") renderMenu(); else renderMe();
 }
 
@@ -1087,6 +1106,7 @@ function renderMenu() {
       ${tile("m-cards", ic("cards"), "Карточки", due ? `${due} ждут повторения` : "как в Anki")}
       ${tile("m-stories", ic("book"), "Истории", `${read} из ${window.STORIES.length} прочитано`)}
       ${tile("abc", `<span style="font-weight:800;font-size:15px">Әә</span>`, "Алфавит", "42 буквы")}
+      ${tile("m-en", `<span style="font-weight:800;font-size:15px">En</span>`, "English", typeof enWaiting === "function" && enWaiting() ? `${enWaiting()} ждут сегодня` : "4000 важных слов")}
       ${tile("m-trainers", `<span style="font-weight:800;font-size:15px">123</span>`, "Тренажёры", "числа, цены, телефон")}
       ${tile("review", ic("repeat"), "Повторение", n < 4 ? "выучи хотя бы 4 слова" : "10 слов вперемешку", n < 4)}
     </div>
@@ -1434,7 +1454,7 @@ function renderAdmin() {
 }
 
 function restoreProfile(p) {
-  S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) }, duels: { ...(p.duels || {}) }, duelRes: { ...(p.duelRes || {}) }, pin: p.pin && p.pin.h ? p.pin : null }; store.set(S); ob.picking = false; ob.pickId = null; toast(`С возвращением, ${p.name}!`); render();
+  S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) }, en: p.en || {}, duels: { ...(p.duels || {}) }, duelRes: { ...(p.duelRes || {}) }, pin: p.pin && p.pin.h ? p.pin : null }; store.set(S); ob.picking = false; ob.pickId = null; toast(`С возвращением, ${p.name}!`); render();
 }
 
 /* ================== клики ================== */
@@ -1445,7 +1465,7 @@ document.addEventListener("click", async (e) => {
   if (d.pinreset) {
     const p = players.find((x) => x.id === d.pinreset); if (!p || !confirm(`Сбросить пароль для «${p.name}»? При следующем входе он придумает новый.`)) return;
     try {
-      const data = { learned: Object.keys(p.learned), days: p.days, srs: p.srs, stories: p.stories || {}, log: p.log || {}, claimed: p.claimed || {}, rv: {}, miss: {}, duels: p.duels || {}, duelRes: p.duelRes || {}, pin: { reset: Date.now() } };
+      const data = { learned: Object.keys(p.learned), days: p.days, srs: p.srs, stories: p.stories || {}, log: p.log || {}, claimed: p.claimed || {}, rv: {}, miss: {}, en: p.en || {}, duels: p.duels || {}, duelRes: p.duelRes || {}, pin: { reset: Date.now() } };
       const r = await fetch(API() + "?id=eq." + encodeURIComponent(p.id), { method: "PATCH", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify({ data }) });
       if (!r.ok) throw new Error(r.status);
       toast("Пароль сброшен");
@@ -1563,6 +1583,7 @@ document.addEventListener("click", async (e) => {
     case "refresh": await pull(); toast(syncState === "ok" ? "Обновлено" : "Нет связи"); return render();
     case "m-cards": return go({ name: "cards" });
     case "m-stories": return go({ name: "stories" });
+    case "m-en": if (route && route.name === "enc") { route = { name: "en" }; render(); return window.scrollTo(0, 0); } return go({ name: "en" });
     case "m-trainers": if (route && route.name === "numtr") { route = { name: "trainers" }; render(); return window.scrollTo(0, 0); } return go({ name: "trainers" });
     case "save-name": { const v = document.getElementById("nm2").value.trim(); if (v) S.name = v; save(); push(); toast("Сохранено"); return render(); }
   }
