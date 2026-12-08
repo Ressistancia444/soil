@@ -210,7 +210,7 @@ h2{font-size:18px;margin:22px 0 10px}
 .endeck{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0}.endeck.off{opacity:.55}
 .encount{min-width:44px;height:36px;padding:0 10px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:17px;background:rgba(255,255,255,.08)}.encount.hot{background:var(--brand);color:var(--brand-ink)}.endeck.off .encount{background:rgba(255,255,255,.05);color:var(--muted)}
 .encard{text-align:center;padding:18px 16px 22px;min-height:46vh;display:flex;flex-direction:column;gap:10px}
-.enword{font-size:38px;font-weight:800;margin-top:22px;word-break:break-word}
+.enword{font-size:38px;font-weight:800;margin-top:22px;word-break:break-word}.enword.long{font-size:28px;line-height:1.2}
 .ensnd{width:auto;padding:6px 10px}.ensnd svg,.enback svg{width:18px;height:18px}
 .enback{border-top:1px solid var(--line);margin-top:10px;padding-top:14px;display:grid;gap:12px;text-align:left;font-size:17px;line-height:1.45}
 .enru{font-size:22px;font-weight:700;text-align:center;color:var(--brand)}.enex{color:var(--muted)}.enex b{color:var(--brand)}.enback .linkbtn{padding:0 4px;vertical-align:middle}
@@ -1106,7 +1106,7 @@ function renderMenu() {
       ${tile("m-cards", ic("cards"), "Карточки", due ? `${due} ждут повторения` : "как в Anki")}
       ${tile("m-stories", ic("book"), "Истории", `${read} из ${window.STORIES.length} прочитано`)}
       ${tile("abc", `<span style="font-weight:800;font-size:15px">Әә</span>`, "Алфавит", "42 буквы")}
-      ${tile("m-en", `<span style="font-weight:800;font-size:15px">En</span>`, "English", typeof enWaiting === "function" && enWaiting() ? `${enWaiting()} ждут сегодня` : "4000 важных слов")}
+      ${tile("m-en", `<span style="font-weight:800;font-size:15px">En</span>`, "English", typeof enWaiting === "function" && enWaiting() ? `${enWaiting()} ждут сегодня` : "Слова, Math, Programmer")}
       ${tile("m-trainers", `<span style="font-weight:800;font-size:15px">123</span>`, "Тренажёры", "числа, цены, телефон")}
       ${tile("review", ic("repeat"), "Повторение", n < 4 ? "выучи хотя бы 4 слова" : "10 слов вперемешку", n < 4)}
     </div>

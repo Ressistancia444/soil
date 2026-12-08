@@ -1,10 +1,14 @@
-/* ================== Английский: 4000 Essential English Words ==================
-   Карточки как в Anki. Три колоды:
+/* ================== Английский: колоды карточек как в Anki ==================
+   Колоды (каждая — отдельный файл, грузится только когда её открыли):
+   «4000 Essential» (en.js), «Math» (en-math.js), «Programmer» (en-prog.js).
+   В каждой колоде три режима:
    1. «Повторение» — карточки, у которых подошёл срок (и те, что в изучении);
-   2. «Новые слова» — следующие по порядку книги, N в день или без лимита; «Уже знаю» пропускает знакомое;
+   2. «Новые слова» — следующие по порядку, N в день или без лимита; «Уже знаю» пропускает знакомое;
    3. «Все мои слова» — свободная тренировка по всему пройденному, расписание не меняет.
    Интервалы — упрощённый алгоритм Anki (SM-2): Снова / Трудно / Хорошо / Легко.
-   Состояние карточки: S.en.c[номер] = [срок (день), интервал в днях, лёгкость×100, повторений, забываний].
+   Состояние карточки: S.en.c[ключ] = [срок (день), интервал в днях, лёгкость×100, повторений, забываний].
+   Ключ карточки: номер в колоде с буквой колоды впереди («m12», «p5»); у 4000 Essential буквы нет («123»).
+   Так же устроены остальные поля: S.en.nd[буква+день] — сколько новых начато, S.en.cfg["n"+буква] — норма.
    Интервал 0 — карточка ещё в изучении (вернётся сегодня).
    Очков в соревновании английский пока не даёт: оценку ставишь себе сам. */
 
@@ -12,44 +16,76 @@ ICONS.en = '<path d="M4 5h9M4 12h7M4 19h9M4 5v14"/><path d="M15 19v-7m0 2a3 3 0 
 const EN_BOOK = 600;
 const EN_PER_DAY = [5, 10, 20, 30, 50, 0]; // 0 — без лимита
 const EN_BATCH = 20; // сколько новых за один заход, если лимита нет или норма уже пройдена
+const EN_DECKS = [
+  { id: "e", px: "", title: "4000", full: "4000 Essential English Words", sub: "Общие слова, 6 книг", file: "en.js", glob: "EN_WORDS", total: 3600 },
+  { id: "m", px: "m", title: "Math", full: "Math English", sub: "Математика на английском", file: "en-math.js", glob: "EN_MATH" },
+  { id: "p", px: "p", title: "Programmer", full: "Programmer English", sub: "Английский программиста: база", file: "en-prog.js", glob: "EN_PROG" },
+];
+const EN_BY = Object.fromEntries(EN_DECKS.map((d) => [d.id, d]));
 
 function enState() {
   S.en = S.en && typeof S.en === "object" ? S.en : {};
   S.en.c = S.en.c || {}; S.en.nd = S.en.nd || {}; S.en.d = S.en.d || {}; S.en.cfg = S.en.cfg || {};
   return S.en;
 }
-function enPerDay() { const n = enState().cfg.n; return n === 0 ? Infinity : n || 10; }
-const enAuto = () => enState().cfg.a !== 0;
-const enNewToday = () => enState().nd[dayKey()] || 0;
-function enDueIds() {
-  const t = dayKey(), c = enState().c;
-  return Object.keys(c).filter((k) => c[k][0] <= t).sort((a, b) => (c[b][1] === 0) - (c[a][1] === 0) || (c[a][0] < c[b][0] ? -1 : 1)).map(Number);
+const enDk = () => EN_BY[enState().cfg.dk] || EN_DECKS[0]; // открытая колода
+const enRaw = (dk) => window[dk.glob];
+const enList = (dk) => { const r = enRaw(dk); return !r ? null : Array.isArray(r) ? r : r.w; };
+const enTotal = (dk) => { const l = enList(dk); return l ? l.length : dk.total || 0; };
+// разделы колоды: книги у 4000, темы у остальных → [{ t, en, from, to }]
+function enSecs(dk) {
+  const r = enRaw(dk); if (!r) return [];
+  if (Array.isArray(r)) return [...Array(Math.ceil(r.length / EN_BOOK))].map((_, b) => ({ t: `Книга ${b + 1}`, en: "", from: b * EN_BOOK, to: Math.min(r.length, (b + 1) * EN_BOOK) }));
+  let from = 0;
+  return r.s.map(([en, t, n]) => { const s = { t, en, from, to: from + n }; from += n; return s; });
 }
-function enNewIds(n) {
-  const c = enState().c, total = window.EN_WORDS ? window.EN_WORDS.length : 3600, r = [];
-  for (let i = 0; i < total && r.length < n; i++) if (!c[i]) r.push(i);
+const enSecOf = (dk, i) => enSecs(dk).find((s) => i >= s.from && i < s.to);
+// карточка принадлежит колоде, если её ключ — буква колоды и номер
+const enOwn = (dk, k) => (dk.px ? k[0] === dk.px && /^\d+$/.test(k.slice(1)) : /^\d+$/.test(k));
+const enOwnKeys = (dk) => Object.keys(enState().c).filter((k) => enOwn(dk, k));
+const enCard = (dk, i) => enState().c[dk.px + i];
+
+function enPerDay(dk = enDk()) { const n = enState().cfg["n" + dk.px]; return n === 0 ? Infinity : n || 10; }
+const enAuto = () => enState().cfg.a !== 0;
+const enNewToday = (dk = enDk()) => enState().nd[dk.px + dayKey()] || 0;
+function enDueIds(dk = enDk()) {
+  const t = dayKey(), c = enState().c;
+  return enOwnKeys(dk).filter((k) => c[k][0] <= t).sort((a, b) => (c[b][1] === 0) - (c[a][1] === 0) || (c[a][0] < c[b][0] ? -1 : 1)).map((k) => +k.slice(dk.px.length));
+}
+function enNewIds(dk, n, skip) {
+  const c = enState().c, total = enTotal(dk), r = [];
+  for (let i = 0; i < total && r.length < n; i++) if (!c[dk.px + i] && !(skip && skip.includes(i))) r.push(i);
   return r;
 }
-const enSeen = () => Object.keys(enState().c).length;
-// для меню: сколько ждёт (работает и до загрузки списка слов)
-function enWaiting() { if (!S) return 0; const left = enPerDay() - enNewToday(); return enDueIds().length + (isFinite(left) ? Math.max(0, left) : 0); }
+const enSeen = (dk = enDk()) => enOwnKeys(dk).length;
+// для меню: сколько ждёт по всем колодам (работает и до загрузки слов).
+// Новые считаем только в колодах, которые уже начаты, и только если у них есть дневная норма.
+function enWaiting() {
+  if (!S) return 0;
+  return EN_DECKS.reduce((sum, dk) => {
+    const seen = enSeen(dk); if (!seen) return sum;
+    const left = enPerDay(dk) - enNewToday(dk);
+    return sum + enDueIds(dk).length + (isFinite(left) ? Math.max(0, Math.min(left, enTotal(dk) - seen)) : 0);
+  }, 0);
+}
 
 /* ---------- «уже знаю» ----------
    Знакомое слово не тратит дневную норму новых: сразу получает длинный интервал
    (от 20 до 180 дней, вразброс, чтобы знакомые не вернулись все в один день)
    и изредка приходит в повторение на проверку. Забыл — «Снова», и оно снова в изучении. */
-function enMarkKnown(idx) {
+function enMarkKnown(dk, idx) {
   const d = 20 + Math.floor(Math.random() * 161);
-  enState().c[idx] = [dayKey(addDays(nowDate(), d)), d, 250, 1, 0];
+  enState().c[dk.px + idx] = [dayKey(addDays(nowDate(), d)), d, 250, 1, 0];
 }
-function enMarkBook(b) {
-  const st = enState(), total = window.EN_WORDS ? window.EN_WORDS.length : 3600;
+function enMarkSec(si) {
+  const dk = enDk(), s = enSecs(dk)[si]; if (!s) return;
   let n = 0;
-  for (let i = b * EN_BOOK; i < Math.min(total, (b + 1) * EN_BOOK); i++) if (!st.c[i]) n++;
+  for (let i = s.from; i < s.to; i++) if (!enCard(dk, i)) n++;
   if (!n) return;
-  if (!confirm(`Отметить ${n} ${plural(n, "слово", "слова", "слов")} книги ${b + 1} как знакомые?\n\nОни не будут приходить как новые. Иногда, по несколько штук в день, они будут попадать в повторение на проверку. Слова, которые ты уже учишь, не изменятся.`)) return;
-  for (let i = b * EN_BOOK; i < Math.min(total, (b + 1) * EN_BOOK); i++) if (!st.c[i]) enMarkKnown(i);
-  save(); renderEn(); toast(`Книга ${b + 1}: отмечено ${n} ${plural(n, "слово", "слова", "слов")}`);
+  const name = dk.px ? `темы «${s.t}»` : `книги ${si + 1}`;
+  if (!confirm(`Отметить ${n} ${plural(n, "слово", "слова", "слов")} ${name} как знакомые?\n\nОни не будут приходить как новые. Иногда, по несколько штук в день, они будут попадать в повторение на проверку. Слова, которые ты уже учишь, не изменятся.`)) return;
+  for (let i = s.from; i < s.to; i++) if (!enCard(dk, i)) enMarkKnown(dk, i);
+  save(); renderEn(); toast(`${s.t}: отмечено ${n} ${plural(n, "слово", "слова", "слов")}`);
 }
 
 /* ---------- интервалы ---------- */
@@ -82,34 +118,39 @@ function enSpeak(text) {
 }
 const enHi = (s) => esc(s).replace(/\*([^*]+)\*/g, "<b>$1</b>"); // *слово* → выделено
 
-/* ---------- загрузка списка слов по требованию ---------- */
-function enLoad() {
-  if (window.EN_WORDS || enLoad.started) return;
-  enLoad.started = true;
-  const s = document.createElement("script"); s.src = "en.js";
-  s.onload = () => { if (route && (route.name === "en" || route.name === "enc")) render(); };
-  s.onerror = () => { enLoad.started = false; toast("Не удалось загрузить слова. Нужен интернет при первом входе."); };
+/* ---------- загрузка колоды по требованию ---------- */
+function enLoad(dk) {
+  if (enRaw(dk) || dk.loading) return;
+  dk.loading = true;
+  const s = document.createElement("script"); s.src = dk.file;
+  s.onload = () => { dk.loading = false; if (route && (route.name === "en" || route.name === "enc")) render(); };
+  s.onerror = () => { dk.loading = false; toast("Не удалось загрузить слова. Нужен интернет при первом входе."); };
   document.head.appendChild(s);
 }
 
-/* ---------- обзор колод ---------- */
+/* ---------- обзор колоды ---------- */
 function renderEn() {
-  if (!window.EN_WORDS) { enLoad(); $app.innerHTML = `<div class="top"><button class="back" data-act="home">←</button><h1>English</h1></div><p class="muted center" style="margin-top:40px">Загружаю 3600 слов…</p>`; return; }
-  const st = enState(), due = enDueIds().length, lim = enPerDay(), left = Math.max(0, lim - enNewToday()), seen = enSeen(), today = st.d[dayKey()] || 0;
-  const unseen = window.EN_WORDS.length - seen;
-  const all = Object.keys(st.c).filter((k) => st.c[k][3] > 0).length;
+  const dk = enDk(), list = enList(dk);
+  const switcher = `<div class="tabs" style="margin:2px 0 10px">${EN_DECKS.map((d) => `<button data-endk="${d.id}" class="${d === dk ? "on" : ""}">${d.title}</button>`).join("")}</div>`;
+  const head = `<div class="top"><button class="back" data-act="home">←</button><h1>English</h1></div>${switcher}`;
+  if (!list) { enLoad(dk); $app.innerHTML = `${head}<p class="muted center" style="margin-top:40px">Загружаю колоду ${esc(dk.title)}…</p>`; return; }
+  const st = enState(), due = enDueIds(dk).length, lim = enPerDay(dk), left = Math.max(0, lim - enNewToday(dk)), seen = enSeen(dk), today = st.d[dayKey()] || 0;
+  const unseen = list.length - seen, all = enOwnKeys(dk).filter((k) => st.c[k][3] > 0).length;
   const deck = (mode, title, sub, n, primary, label) => `<button class="card endeck ${n ? "" : "off"}" data-en="${mode}" ${n ? "" : "disabled"}><div class="grow"><b>${title}</b><div class="small muted">${sub}</div></div><div class="encount ${primary ? "hot" : ""}">${label || n}</div></button>`;
   // новые: при лимите — остаток нормы; норма пройдена или лимита нет — можно брать ещё пачками
   const newSub = !unseen ? "Все слова колоды уже начаты"
-    : !isFinite(lim) ? `Без лимита, по ${EN_BATCH} за заход. Сегодня начато: ${enNewToday()}`
+    : !isFinite(lim) ? `Без лимита, по ${EN_BATCH} за заход. Сегодня начато: ${enNewToday(dk)}`
     : left ? `Сегодня ещё ${left} из ${lim}` : `Норма ${lim} пройдена. Можно взять ещё ${EN_BATCH}`;
   const newLabel = !unseen ? 0 : !isFinite(lim) ? Math.min(EN_BATCH, unseen) : left ? Math.min(left, unseen) : "+" + Math.min(EN_BATCH, unseen);
-  const books = [...Array(6)].map((_, b) => { let n = 0; for (let i = b * EN_BOOK; i < (b + 1) * EN_BOOK; i++) if (st.c[i]) n++; return n; });
-  $app.innerHTML = `
-    <div class="top"><button class="back" data-act="home">←</button><h1>English</h1></div>
-    <p class="small muted" style="margin-top:-6px">4000 Essential English Words · карточки как в Anki</p>
+  const secs = enSecs(dk).map((s, si) => {
+    let n = 0; for (let i = s.from; i < s.to; i++) if (enCard(dk, i)) n++;
+    const size = s.to - s.from;
+    return `<div><div class="row small"><span class="grow">${esc(s.t)}${s.en ? ` <span class="muted">· ${esc(s.en)}</span>` : ""}</span><span class="muted">${n} / ${size}</span>${n < size ? `<button class="linkbtn small" data-ensec="${si}">Знаю всю</button>` : ""}</div><div class="bar"><i style="width:${(n / size) * 100}%"></i></div></div>`;
+  }).join("");
+  $app.innerHTML = `${head}
+    <p class="small muted" style="margin-top:-2px">${esc(dk.full)} · ${esc(dk.sub)}</p>
     <div class="chips">
-      <div class="chip"><b>${seen}</b><span>из ${window.EN_WORDS.length} начато</span></div>
+      <div class="chip"><b>${seen}</b><span>из ${list.length} начато</span></div>
       <div class="chip"><b>${today}</b><span>карточек сегодня</span></div>
       <div class="chip"><b>${all}</b><span>в моих словах</span></div>
     </div>
@@ -120,52 +161,54 @@ function renderEn() {
     </div>
     <h2>Настройки</h2>
     <div class="card">
-      <b>Новых слов в день</b>
+      <b>Новых слов в день</b> <span class="small muted">в колоде ${esc(dk.title)}</span>
       <div class="tabs" style="margin:10px 0 12px">${EN_PER_DAY.map((n) => `<button data-enn="${n}" class="${lim === (n || Infinity) ? "on" : ""}">${n || "∞"}</button>`).join("")}</div>
       <div class="small muted" style="margin:-4px 0 12px">∞ — без лимита. На карточке нового слова есть кнопка «Уже знаю»: такое слово не тратит норму.</div>
       <div class="row"><div class="grow"><b>Озвучивать слово сразу</b><div class="small muted">Голос телефона, американское произношение</div></div><button class="btn ghost" style="width:auto;padding:9px 14px" data-ena="1">${enAuto() ? "Вкл" : "Выкл"}</button></div>
     </div>
-    <h2>Книги</h2>
-    <div class="card" style="display:grid;gap:12px">${books.map((n, b) => `<div><div class="row small"><span class="grow">Книга ${b + 1}</span><span class="muted">${n} / ${EN_BOOK}</span>${n < EN_BOOK ? `<button class="linkbtn small" data-enbook="${b}">Знаю всю</button>` : ""}</div><div class="bar"><i style="width:${(n / EN_BOOK) * 100}%"></i></div></div>`).join("")}
-      <div class="small muted">«Знаю всю» отмечает ещё не начатые слова книги как знакомые: они не придут как новые, а будут изредка проверяться в повторении.</div></div>
+    <h2>${dk.px ? "Темы" : "Книги"}</h2>
+    <div class="card" style="display:grid;gap:12px">${secs}
+      <div class="small muted">Новые слова идут по порядку${dk.px ? " тем, от простого к сложному" : ""}. «Знаю всю» отмечает ещё не начатые слова как знакомые: они не придут как новые, а будут изредка проверяться в повторении.</div></div>
     <div class="card small muted" style="margin-top:10px;display:grid;gap:6px">
       <div>Как в Anki: смотришь слово, вспоминаешь значение, открываешь ответ и честно оцениваешь себя. «Снова» — карточка вернётся через минуту, «Хорошо» и «Легко» — через несколько дней, и каждый раз интервал растёт.</div>
-      <div>На обороте: перевод, значение на простом английском и пример. Очков в семейном соревновании английский пока не даёт.</div>
+      <div>На обороте: перевод, значение на простом английском и пример. У каждой колоды своё расписание и своя норма. Очков в семейном соревновании английский пока не даёт.</div>
     </div>`;
 }
 
 /* ---------- сессия ---------- */
 function startEn(mode) {
-  const st = enState();
+  const dk = enDk(), st = enState();
   let q;
-  if (mode === "due") q = enDueIds();
-  else if (mode === "new") { const left = enPerDay() - enNewToday(); q = enNewIds(isFinite(left) && left > 0 ? left : EN_BATCH); }
-  else q = shuffle(Object.keys(st.c).filter((k) => st.c[k][3] > 0).map(Number)).slice(0, 50);
+  if (mode === "due") q = enDueIds(dk);
+  else if (mode === "new") { const left = enPerDay(dk) - enNewToday(dk); q = enNewIds(dk, isFinite(left) && left > 0 ? left : EN_BATCH); }
+  else q = shuffle(enOwnKeys(dk).filter((k) => st.c[k][3] > 0).map((k) => +k.slice(dk.px.length))).slice(0, 50);
   if (!q.length) return toast("Здесь пока пусто");
-  go({ name: "enc", mode, q, i: 0, open: false, done: 0, again: 0 });
+  go({ name: "enc", dk: dk.id, mode, q, i: 0, open: false, done: 0, again: 0 });
   enAutoSpeak();
 }
-function enAutoSpeak() { const r = route; if (enAuto() && r && r.name === "enc" && r.q[r.i] !== undefined) enSpeak(window.EN_WORDS[r.q[r.i]][0]); }
+const enRouteDk = () => EN_BY[route.dk] || EN_DECKS[0];
+function enAutoSpeak() { const r = route; if (enAuto() && r && r.name === "enc" && r.q[r.i] !== undefined) enSpeak(enList(enRouteDk())[r.q[r.i]][0]); }
 function renderEnc() {
-  const r = route;
-  if (!window.EN_WORDS) return renderEn();
+  const r = route, dk = enRouteDk(), list = enList(dk);
+  if (!list) return renderEn();
   const idx = r.q[r.i];
   if (idx === undefined) {
+    const more = r.mode === "new" && enNewIds(dk, 1).length;
     $app.innerHTML = `<div class="top"><button class="back" data-act="m-en">←</button><h1>Готово!</h1></div>
       <div class="card center"><div class="badge-ic" style="margin-top:6px">${ic("check")}</div><b>Карточек пройдено: ${r.done}</b>${r.known ? `<div class="small muted">Отмечено знакомыми: ${r.known}</div>` : ""}
       <div class="small muted" style="margin:4px 0 12px">${r.mode === "all" ? "Тренировка не меняет расписание" : "Следующие повторения уже запланированы"}</div>
-      ${r.mode === "new" && enNewIds(1).length ? `<button class="btn" data-en="new" style="margin-bottom:8px">Ещё новые слова</button>` : ""}
-      <button class="btn ${r.mode === "new" && enNewIds(1).length ? "ghost" : ""}" data-act="m-en">К колодам</button></div>`;
+      ${more ? `<button class="btn" data-en="new" style="margin-bottom:8px">Ещё новые слова</button>` : ""}
+      <button class="btn ${more ? "ghost" : ""}" data-act="m-en">К колодам</button></div>`;
     return;
   }
-  const [word, ipa, meaning, ex, ru] = window.EN_WORDS[idx], c = enState().c[idx];
-  const left = r.q.length - r.i, book = Math.floor(idx / EN_BOOK) + 1;
+  const [word, ipa, meaning, ex, ru] = list[idx], c = enCard(dk, idx);
+  const left = r.q.length - r.i, sec = enSecOf(dk, idx);
   const tag = !c || c[1] === 0 ? (c ? "изучаю" : "новое") : `интервал ${c[1]} д`;
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="m-en">✕</button><div class="progress"><i style="width:${(r.i / r.q.length) * 100}%"></i></div><span class="small muted">${left}</span></div>
     <div class="card encard">
-      <div class="small muted row"><span class="grow">Книга ${book} · №${idx + 1}</span><span>${tag}</span></div>
-      <div class="enword">${esc(word)}</div>
+      <div class="small muted row"><span class="grow">${dk.px ? esc(dk.title) + " · " : ""}${esc(sec ? sec.t : "")} · №${idx + 1}</span><span>${tag}</span></div>
+      <div class="enword ${word.length > 14 ? "long" : ""}">${esc(word)}</div>
       <div class="row" style="justify-content:center;gap:10px"><span class="muted">${esc(ipa ? "[" + ipa + "]" : "")}</span><button class="btn ghost ensnd" data-ens="${esc(word)}" aria-label="Послушать">${ic("volume")}</button></div>
       ${r.open ? `<div class="enback">
         ${ru ? `<div class="enru">${esc(ru)}</div>` : ""}
@@ -179,22 +222,21 @@ function renderEnc() {
 }
 // «Уже знаю» на новой карточке: слово уходит в знакомые, а в конец захода встаёт следующее новое
 function enKnown() {
-  const r = route, idx = r.q[r.i], st = enState();
-  enMarkKnown(idx);
-  const total = window.EN_WORDS.length;
-  for (let i = idx + 1; i < total; i++) if (!st.c[i] && !r.q.includes(i)) { r.q.push(i); break; }
+  const r = route, dk = enRouteDk(), idx = r.q[r.i];
+  enMarkKnown(dk, idx);
+  const next = enNewIds(dk, 1, r.q); if (next.length) r.q.push(next[0]);
   r.known = (r.known || 0) + 1; r.i++; r.open = false;
   save(); renderEnc(); window.scrollTo(0, 0); enAutoSpeak();
 }
 function enGrade(g) {
-  const r = route, idx = r.q[r.i], st = enState(), t = dayKey();
+  const r = route, dk = enRouteDk(), idx = r.q[r.i], key = dk.px + idx, st = enState(), t = dayKey();
   if (r.mode !== "all") {
-    if (!st.c[idx]) st.nd[t] = (st.nd[t] || 0) + 1; // новое слово начато сегодня
-    st.c[idx] = enNext(st.c[idx], g);
+    if (!st.c[key]) st.nd[dk.px + t] = (st.nd[dk.px + t] || 0) + 1; // новое слово начато сегодня
+    st.c[key] = enNext(st.c[key], g);
     st.d = Object.fromEntries(Object.entries(st.d).filter(([k]) => k >= dayKey(addDays(nowDate(), -30))));
     st.d[t] = (st.d[t] || 0) + 1;
   }
-  const again = r.mode === "all" ? g === 1 : st.c[idx][1] === 0;
+  const again = r.mode === "all" ? g === 1 : st.c[key][1] === 0;
   if (again) { r.q.splice(Math.min(r.q.length, r.i + (g === 2 ? 6 : 3)), 0, idx); r.again++; }
   r.done++; r.i++; r.open = false;
   save(); renderEnc(); window.scrollTo(0, 0); enAutoSpeak();
@@ -205,15 +247,16 @@ document.addEventListener("click", (e) => {
   const d = t.dataset;
   if (d.ens !== undefined) return enSpeak(d.ens);
   if (d.en) return startEn(d.en);
-  if (d.enn !== undefined) { enState().cfg.n = +d.enn; save(); return renderEn(); }
-  if (d.enbook !== undefined) return enMarkBook(+d.enbook);
+  if (d.endk) { enState().cfg.dk = d.endk; save(); return renderEn(); }
+  if (d.enn !== undefined) { enState().cfg["n" + enDk().px] = +d.enn; save(); return renderEn(); }
+  if (d.ensec !== undefined) return enMarkSec(+d.ensec);
   if (d.ena) { enState().cfg.a = enAuto() ? 0 : 1; save(); return renderEn(); }
   if (d.eng && route && route.name === "enc") { if (d.eng === "open") { route.open = true; return renderEnc(); } if (d.eng === "known") return enKnown(); return enGrade(+d.eng); }
 });
-// с компьютера: пробел — показать ответ, 1–4 — оценка
+// с компьютера: пробел — показать ответ, 1–4 — оценка, K — уже знаю
 document.addEventListener("keydown", (e) => {
   if (!route || route.name !== "enc" || route.q[route.i] === undefined) return;
   if (!route.open && (e.key === " " || e.key === "Enter")) { e.preventDefault(); route.open = true; return renderEnc(); }
-  if (!route.open && (e.key === "k" || e.key === "л") && route.mode === "new" && !enState().c[route.q[route.i]]) return enKnown();
+  if (!route.open && (e.key === "k" || e.key === "л") && route.mode === "new" && !enCard(enRouteDk(), route.q[route.i])) return enKnown();
   if (route.open && /^[1-4]$/.test(e.key)) { const g = +e.key; if (route.mode === "all" && g !== 1 && g !== 3) return; enGrade(g); }
 });
