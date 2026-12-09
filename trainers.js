@@ -70,6 +70,7 @@ function renderTrainers() {
     <div class="top"><button class="back" data-act="home">←</button><h1>Тренажёры</h1></div>
     <h2 style="margin-top:6px">Числа и цены</h2>
     <p class="small muted" style="margin-top:-4px">Как в магазине или в такси: сначала учимся понимать число, потом говорить его сами.</p>
+    ${noPtsNote("kz")}
     ${NUM_LEVELS.map((lv) => `<div class="card trlv">
       <div class="row"><div class="round-ic">${ic("num")}</div><div class="grow"><b>${lv.title}</b><div class="small muted">${esc(lv.sub)}</div></div>${best[lv.id] ? `<span class="small muted">лучший: ${best[lv.id]}/${TR_PER}</span>` : ""}</div>
       <div class="trbtns"><button class="btn" data-ntr="${lv.id}" data-mode="hear" ${lv.phone ? 'style="grid-column:1/-1"' : ""}>Понять</button>${lv.phone ? "" : `<button class="btn ghost" data-ntr="${lv.id}" data-mode="say">Сказать</button>`}</div>
@@ -144,7 +145,7 @@ function numCheck() {
   if (ok) {
     r.right++;
     const today = (S.log || {})[dayKey()] || {};
-    if ((today.t || 0) < TR_DAILY) { bump("t"); addXP(1); r.xp++; }
+    if ((today.t || 0) < TR_DAILY) { const g = addXP(1); if (g) { bump("t"); r.xp += g; } }
   }
   save(); renderNumTr();
 }

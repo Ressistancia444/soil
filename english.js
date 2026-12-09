@@ -10,7 +10,9 @@
    Ключ карточки: номер в колоде с буквой колоды впереди («m12», «p5»); у 4000 Essential буквы нет («123»).
    Так же устроены остальные поля: S.en.nd[буква+день] — сколько новых начато, S.en.cfg["n"+буква] — норма.
    Интервал 0 — карточка ещё в изучении (вернётся сегодня).
-   Очков в соревновании английский пока не даёт: оценку ставишь себе сам. */
+   Очки: только в неделю, которая выбрана за английский (язык недели, см. playLang в index.html).
+   Тогда в «Повторении» и «Новых словах» перед ответом нужно выбрать перевод из четырёх: очки даёт только эта проверка,
+   потому что оценку «Снова / Хорошо / Легко» человек ставит себе сам и её легко накрутить. */
 
 ICONS.en = '<path d="M4 5h9M4 12h7M4 19h9M4 5v14"/><path d="M15 19v-7m0 2a3 3 0 0 1 6 0v5"/>';
 const EN_BOOK = 600;
@@ -88,6 +90,60 @@ function enMarkSec(si) {
   save(); renderEn(); toast(`${s.t}: отмечено ${n} ${plural(n, "слово", "слова", "слов")}`);
 }
 
+/* ---------- очки и проверка ---------- */
+const EN_SET = 10;       // заход из стольких новых слов, угаданных с первой попытки, даёт бонус как раздел
+const EN_SET_DAILY = 2;  // таких бонусов в день
+const enScoring = () => typeof playLang === "function" && playLang() === "en";
+// какие карточки сегодня уже проверялись: 1 — верно, 2 — ошибка. За одну карточку очки только раз в день.
+function enTouched() { const st = enState(), t = dayKey(); if (!st.t || st.t.d !== t) st.t = { d: t, k: {} }; return st.t.k; }
+// четыре варианта перевода: верный и три из того же раздела, не похожие на него по словам
+function enOptions(dk, idx) {
+  const list = enList(dk), ru = list[idx][4], sec = enSecOf(dk, idx);
+  const words = (x) => x.toLowerCase().split(/[^а-яёa-z0-9]+/).filter((w) => w.length >= 4);
+  const mine = new Set(words(ru)), pick = [];
+  const ok = (i) => i !== idx && !pick.includes(i) && list[i][4] !== ru && !pick.some((j) => list[j][4] === list[i][4]) && !words(list[i][4]).some((w) => mine.has(w));
+  const from = sec ? sec.from : 0, to = sec ? sec.to : list.length;
+  for (let n = 0; pick.length < 3 && n < 300; n++) {
+    const i = n < 150 ? from + Math.floor(Math.random() * (to - from)) : Math.floor(Math.random() * list.length);
+    if (ok(i)) pick.push(i);
+  }
+  return shuffle([idx, ...pick]);
+}
+// ответ на проверку: pick — номер выбранного слова или -1 («Не помню»)
+function enCheck(pick) {
+  const r = route, dk = enRouteDk(), idx = r.q[r.i], key = dk.px + idx, c = enCard(dk, idx), tk = enTouched();
+  const ok = pick === idx;
+  let xp = 0;
+  if (!tk[key]) {
+    if (ok && !c) { // новое слово, угадано с первой попытки
+      bump("w", 1, "en"); r.firstOk = (r.firstOk || 0) + 1;
+      if ((todayLog().w || 0) <= NEW_DAILY) xp = addXP(PTS.word, "en");
+    } else if (ok && c[0] <= dayKey()) { // слово пришло в свой срок и вспомнено
+      bump("r", 1, "en");
+      if ((todayLog().rp || 0) < REVIEW_DAILY) { xp = addXP(PTS.review, "en"); if (xp) bump("rp", 1, "en"); }
+    }
+    tk[key] = ok ? 1 : 2;
+  }
+  if (!ok) r.miss = (r.miss || 0) + 1;
+  r.xp = (r.xp || 0) + xp;
+  r.chk = { pick, ok, xp }; r.open = true;
+  save(); renderEnc();
+}
+// бонусы в конце захода, как за раздел и за чистое повторение в казахском
+function enSessionBonus(r) {
+  if (!enScoring() || r.mode === "all") return;
+  const lg = todayLog();
+  if (r.mode === "new" && (r.firstOk || 0) >= EN_SET && (lg.eu || 0) < EN_SET_DAILY) {
+    const b = addXP(PTS.unit + (r.miss ? 0 : PTS.unitClean), "en");
+    if (b) { bump("eu", 1, "en"); bump("u", 1, "en"); r.bonus = (r.bonus || 0) + b; r.xp = (r.xp || 0) + b; }
+  }
+  if (r.mode === "due" && r.done >= 10 && !r.miss && !lg.ec) {
+    const b = addXP(PTS.reviewClean, "en");
+    if (b) { bump("ec", 1, "en"); r.bonus = (r.bonus || 0) + b; r.xp = (r.xp || 0) + b; }
+  }
+  save();
+}
+
 /* ---------- интервалы ---------- */
 function enNext(c, g) { // g: 1 снова, 2 трудно, 3 хорошо, 4 легко → новое состояние
   let [, ivl, ease, reps, lapses] = c || [dayKey(), 0, 250, 0, 0];
@@ -147,8 +203,12 @@ function renderEn() {
     const size = s.to - s.from;
     return `<div><div class="row small"><span class="grow">${esc(s.t)}${s.en ? ` <span class="muted">· ${esc(s.en)}</span>` : ""}</span><span class="muted">${n} / ${size}</span>${n < size ? `<button class="linkbtn small" data-ensec="${si}">Знаю всю</button>` : ""}</div><div class="bar"><i style="width:${(n / size) * 100}%"></i></div></div>`;
   }).join("");
+  const pts = enScoring()
+    ? `<div class="card small" style="margin-top:10px;border-color:var(--brand)"><b>Неделя за английский.</b> В повторении и новых словах сначала выбери перевод: верный ответ с первой попытки даёт очки (новое слово +${PTS.word}, слово в свой срок +${PTS.review}).</div>`
+    : langLocked() ? `<div class="card small muted" style="margin-top:10px">Эта неделя за казахский: английский пока без очков. Выбрать английский можно в начале следующей недели, на главной.</div>` : langCard();
   $app.innerHTML = `${head}
     <p class="small muted" style="margin-top:-2px">${esc(dk.full)} · ${esc(dk.sub)}</p>
+    ${pts}
     <div class="chips">
       <div class="chip"><b>${seen}</b><span>из ${list.length} начато</span></div>
       <div class="chip"><b>${today}</b><span>карточек сегодня</span></div>
@@ -171,7 +231,7 @@ function renderEn() {
       <div class="small muted">Новые слова идут по порядку${dk.px ? " тем, от простого к сложному" : ""}. «Знаю всю» отмечает ещё не начатые слова как знакомые: они не придут как новые, а будут изредка проверяться в повторении.</div></div>
     <div class="card small muted" style="margin-top:10px;display:grid;gap:6px">
       <div>Как в Anki: смотришь слово, вспоминаешь значение, открываешь ответ и честно оцениваешь себя. «Снова» — карточка вернётся через минуту, «Хорошо» и «Легко» — через несколько дней, и каждый раз интервал растёт.</div>
-      <div>На обороте: перевод, значение на простом английском и пример. У каждой колоды своё расписание и своя норма. Очков в семейном соревновании английский пока не даёт.</div>
+      <div>На обороте: перевод, значение на простом английском и пример. У каждой колоды своё расписание и своя норма. Очки за английский идут в неделю, выбранную за английский.</div>
     </div>`;
 }
 
@@ -193,9 +253,11 @@ function renderEnc() {
   if (!list) return renderEn();
   const idx = r.q[r.i];
   if (idx === undefined) {
+    if (!r.ended) { r.ended = true; enSessionBonus(r); }
     const more = r.mode === "new" && enNewIds(dk, 1).length;
     $app.innerHTML = `<div class="top"><button class="back" data-act="m-en">←</button><h1>Готово!</h1></div>
       <div class="card center"><div class="badge-ic" style="margin-top:6px">${ic("check")}</div><b>Карточек пройдено: ${r.done}</b>${r.known ? `<div class="small muted">Отмечено знакомыми: ${r.known}</div>` : ""}
+      ${r.xp ? `<div style="font-size:34px;font-weight:800;color:var(--gold);margin-top:6px">+${r.xp}</div><div class="small muted">${r.bonus ? `в том числе бонус +${r.bonus} · ` : ""}за неделю: ${weekXP(S.days)}</div>` : ""}
       <div class="small muted" style="margin:4px 0 12px">${r.mode === "all" ? "Тренировка не меняет расписание" : "Следующие повторения уже запланированы"}</div>
       ${more ? `<button class="btn" data-en="new" style="margin-bottom:8px">Ещё новые слова</button>` : ""}
       <button class="btn ${more ? "ghost" : ""}" data-act="m-en">К колодам</button></div>`;
@@ -204,6 +266,9 @@ function renderEnc() {
   const [word, ipa, meaning, ex, ru] = list[idx], c = enCard(dk, idx);
   const left = r.q.length - r.i, sec = enSecOf(dk, idx);
   const tag = !c || c[1] === 0 ? (c ? "изучаю" : "новое") : `интервал ${c[1]} д`;
+  const checking = enScoring() && r.mode !== "all";
+  if (checking && !r.open && (!r.opts || r.opts.i !== r.i)) r.opts = { i: r.i, list: enOptions(dk, idx) };
+  const chk = r.open && r.chk;
   $app.innerHTML = `
     <div class="top"><button class="back" data-act="m-en">✕</button><div class="progress"><i style="width:${(r.i / r.q.length) * 100}%"></i></div><span class="small muted">${left}</span></div>
     <div class="card encard">
@@ -211,12 +276,16 @@ function renderEnc() {
       <div class="enword ${word.length > 14 ? "long" : ""}">${esc(word)}</div>
       <div class="row" style="justify-content:center;gap:10px"><span class="muted">${esc(ipa ? "[" + ipa + "]" : "")}</span><button class="btn ghost ensnd" data-ens="${esc(word)}" aria-label="Послушать">${ic("volume")}</button></div>
       ${r.open ? `<div class="enback">
+        ${chk ? `<div class="enres ${chk.ok ? "ok" : "bad"}">${chk.ok ? `Верно${chk.xp ? `, +${chk.xp}` : ""}` : chk.pick < 0 ? "Не вспомнил(а)" : `Неверно: ${esc(list[chk.pick][4])}`}</div>` : ""}
         ${ru ? `<div class="enru">${esc(ru)}</div>` : ""}
         <div class="enmean">${esc(meaning)} <button class="linkbtn" data-ens="${esc(meaning)}">${ic("volume")}</button></div>
         <div class="enex">${enHi(ex)} <button class="linkbtn" data-ens="${esc(ex)}">${ic("volume")}</button></div>
       </div>` : ""}
     </div>
-    <div class="engrade">${!r.open ? (r.mode === "new" && !c ? `<div class="g2"><button class="btn ghost" data-eng="known">Уже знаю</button><button class="btn" data-eng="open">Показать ответ</button></div>` : `<button class="btn" data-eng="open">Показать ответ</button>`)
+    <div class="engrade">${checking && !r.open ? `<div class="enopts">${r.opts.list.map((i, n) => `<button class="btn ghost" data-enchk="${i}">${n + 1}. ${esc(list[i][4])}</button>`).join("")}
+        <div class="g2"><button class="btn ghost" data-enchk="-1">Не помню</button>${r.mode === "new" && !c ? `<button class="btn ghost" data-eng="known">Уже знаю</button>` : `<span></span>`}</div></div>`
+      : chk && !chk.ok ? `<button class="btn" data-eng="1">Дальше (карточка вернётся)</button>`
+      : !r.open ? (r.mode === "new" && !c ? `<div class="g2"><button class="btn ghost" data-eng="known">Уже знаю</button><button class="btn" data-eng="open">Показать ответ</button></div>` : `<button class="btn" data-eng="open">Показать ответ</button>`)
       : r.mode === "all" ? `<div class="g2"><button class="btn ghost" data-eng="1">Ещё раз</button><button class="btn" data-eng="3">Знаю</button></div>`
       : `<div class="g4">${[[1, "Снова", "bad"], [2, "Трудно", ""], [3, "Хорошо", "ok"], [4, "Легко", "easy"]].map(([g, t, cl]) => `<button class="${cl}" data-eng="${g}"><b>${t}</b><span>${enIvlLabel(c, g)}</span></button>`).join("")}</div>`}</div>`;
 }
@@ -225,7 +294,7 @@ function enKnown() {
   const r = route, dk = enRouteDk(), idx = r.q[r.i];
   enMarkKnown(dk, idx);
   const next = enNewIds(dk, 1, r.q); if (next.length) r.q.push(next[0]);
-  r.known = (r.known || 0) + 1; r.i++; r.open = false;
+  r.known = (r.known || 0) + 1; r.i++; r.open = false; r.chk = null;
   save(); renderEnc(); window.scrollTo(0, 0); enAutoSpeak();
 }
 function enGrade(g) {
@@ -238,7 +307,7 @@ function enGrade(g) {
   }
   const again = r.mode === "all" ? g === 1 : st.c[key][1] === 0;
   if (again) { r.q.splice(Math.min(r.q.length, r.i + (g === 2 ? 6 : 3)), 0, idx); r.again++; }
-  r.done++; r.i++; r.open = false;
+  r.done++; r.i++; r.open = false; r.chk = null;
   save(); renderEnc(); window.scrollTo(0, 0); enAutoSpeak();
 }
 
@@ -251,11 +320,21 @@ document.addEventListener("click", (e) => {
   if (d.enn !== undefined) { enState().cfg["n" + enDk().px] = +d.enn; save(); return renderEn(); }
   if (d.ensec !== undefined) return enMarkSec(+d.ensec);
   if (d.ena) { enState().cfg.a = enAuto() ? 0 : 1; save(); return renderEn(); }
+  if (d.enchk !== undefined && route && route.name === "enc" && !route.open) return enCheck(+d.enchk);
   if (d.eng && route && route.name === "enc") { if (d.eng === "open") { route.open = true; return renderEnc(); } if (d.eng === "known") return enKnown(); return enGrade(+d.eng); }
 });
-// с компьютера: пробел — показать ответ, 1–4 — оценка, K — уже знаю
+// с компьютера: пробел — показать ответ, 1–4 — оценка, K — уже знаю; в проверке 1–4 — вариант, 0 — не помню
 document.addEventListener("keydown", (e) => {
   if (!route || route.name !== "enc" || route.q[route.i] === undefined) return;
+  if (enScoring() && route.mode !== "all") {
+    if (!route.open) {
+      if (/^[1-4]$/.test(e.key) && route.opts) return enCheck(route.opts.list[+e.key - 1]);
+      if (e.key === "0") return enCheck(-1);
+      if ((e.key === "k" || e.key === "л") && route.mode === "new" && !enCard(enRouteDk(), route.q[route.i])) return enKnown();
+      return; // пробелом ответ не открыть: сначала проверка
+    }
+    else if (route.chk && !route.chk.ok) { if (e.key === "1" || e.key === " " || e.key === "Enter") { e.preventDefault(); enGrade(1); } return; }
+  }
   if (!route.open && (e.key === " " || e.key === "Enter")) { e.preventDefault(); route.open = true; return renderEnc(); }
   if (!route.open && (e.key === "k" || e.key === "л") && route.mode === "new" && !enCard(enRouteDk(), route.q[route.i])) return enKnown();
   if (route.open && /^[1-4]$/.test(e.key)) { const g = +e.key; if (route.mode === "all" && g !== 1 && g !== 3) return; enGrade(g); }

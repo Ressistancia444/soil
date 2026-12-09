@@ -121,13 +121,14 @@ function duelsHtml() {
   if (!ONLINE) return `<div class="card small muted" style="margin-top:10px">Дуэли работают, когда подключён общий рейтинг.</div>`;
   claimDuels();
   const all = myDuels().map((d) => ({ d, ...duelState(d) }));
+  const note = noPtsNote("kz");
   const name = (id) => { const p = playerById(id); return p ? esc(p.name) : "Удалённый игрок"; };
   const hrs = (ms) => { const h = Math.ceil(ms / 3600e3); return `${h} ${plural(h, "час", "часа", "часов")}`; };
   const fmtRes = (x) => x ? `${x.score}/${DUEL_N} · ${Math.round((x.time || 0) / 1000)} с` : "не играл(а)";
   const todo = all.filter((x) => x.status === "todo"), wait = all.filter((x) => x.status === "waiting"), done = all.filter((x) => !["todo", "waiting"].includes(x.status));
   const others = players.filter((p) => p.id !== S.id);
   const label = { win: ["Победа", "var(--ok)"], lose: ["Поражение", "var(--bad)"], draw: ["Ничья", "var(--gold)"], expired: ["Соперник не успел", "var(--muted)"], missed: ["Ты не успел(а)", "var(--muted)"] };
-  return `
+  return `${note}
     ${todo.length ? `<h2 style="margin-top:12px">Тебя вызвали</h2>${todo.map((x) => `<div class="card player">${ava(playerById(x.other) || { name: "?" })}<div class="grow"><div class="pname">${name(x.other)}</div><div class="small muted">10 слов на скорость · осталось ${hrs(x.left)}</div></div><button class="btn" style="width:auto;padding:10px 16px" data-dplay="${esc(x.d.id)}">Играть</button></div>`).join("")}` : ""}
     <h2 style="margin-top:12px">Вызвать на дуэль</h2>
     ${others.length ? others.map((p) => `<div class="card player">${ava(p)}<div class="grow"><div class="pname">${esc(p.name)}</div><div class="small muted">слов: ${learnedCount(p)}</div></div><button class="btn ghost" style="width:auto;padding:10px 14px" data-dchal="${esc(p.id)}">${ic("swords")} Вызвать</button></div>`).join("") : `<p class="muted small">Пока в семье больше никого нет.</p>`}

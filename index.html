@@ -214,6 +214,9 @@ h2{font-size:18px;margin:22px 0 10px}
 .ensnd{width:auto;padding:6px 10px}.ensnd svg,.enback svg{width:18px;height:18px}
 .enback{border-top:1px solid var(--line);margin-top:10px;padding-top:14px;display:grid;gap:12px;text-align:left;font-size:17px;line-height:1.45}
 .enru{font-size:22px;font-weight:700;text-align:center;color:var(--brand)}.enex{color:var(--muted)}.enex b{color:var(--brand)}.enback .linkbtn{padding:0 4px;vertical-align:middle}
+.langc{margin-top:12px}.langc.open{border-color:var(--brand)}.langc .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.langc .g2 .btn{padding:11px}
+.langic{min-width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:14px;background:rgba(255,255,255,.08);color:var(--brand)}
+.enopts{display:grid;gap:8px}.enopts .btn{text-align:left;padding:13px 14px;font-weight:600}.enres{text-align:center;font-weight:700}.enres.ok{color:var(--ok)}.enres.bad{color:var(--bad)}
 .engrade{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 12px);padding-top:10px}
 .engrade .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .engrade .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -514,13 +517,18 @@ function streak(days) {
   let n = 0; while (days[dayKey(d)]) { n++; d = addDays(d, -1); } return n;
 }
 function activeDays(days) { return Object.values(days || {}).filter((v) => v > 0).length; }
-function addXP(n) { const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; }
+// Очки начисляются только за язык недели (lang: "kz" или "en"; "any" — награды испытаний, они от языка не зависят).
+// Возвращает, сколько очков на самом деле добавлено: 0, если неделя за другой язык.
+function addXP(n, lang = "kz") {
+  if (lang !== "any") { if (playLang() !== lang) return 0; lockLang(); }
+  const k = dayKey(); S.days[k] = (S.days[k] || 0) + n; return n;
+}
 // журнал по дням для испытаний: w — новые слова, r — повторения, rp — повторения с очками, u — разделы, s — истории
 const todayLog = () => (S.log || {})[dayKey()] || {};
 function newWordXP() { // новое слово выучено (с первой попытки)
   const n = todayLog().w || 0; bump("w");
   if (n >= NEW_DAILY) return 0;
-  addXP(PTS.word); return PTS.word;
+  return addXP(PTS.word);
 }
 // Повторение даёт очки, только если слово «созрело» по расписанию (через 1, 3, 7… дней) и сегодня
 // по нему не было ошибки. Слова, которые не пора повторять, можно гонять сколько угодно, но без очков.
@@ -530,13 +538,45 @@ function reviewHit(id) {
   if (!due || S.rv[id] === today) return 0;
   S.rv[id] = today; srsGrade(id, true); bump("r");
   if ((todayLog().rp || 0) >= REVIEW_DAILY) return 0;
-  bump("rp"); addXP(PTS.review); return PTS.review;
+  const g = addXP(PTS.review); if (g) bump("rp"); return g;
 }
 function markForgot(id) { srsGrade(id, false); S.rv = todayOnly(S.rv); S.rv[id] = dayKey(); } // сегодня за это слово очков уже не будет
 // 1. новое слово с ошибкой сегодня засчитывается только завтра
 const missedToday = (id) => (S.miss || {})[id] === dayKey();
 function markMiss(id) { S.miss = todayOnly(S.miss); S.miss[id] = dayKey(); }
-function bump(f, n = 1) { const k = dayKey(); S.log = S.log || {}; const d = (S.log[k] = S.log[k] || {}); d[f] = (d[f] || 0) + n; }
+// Счётчики для испытаний тоже считаются только за язык недели: иначе испытание можно закрыть «чужим» языком.
+function bump(f, n = 1, lang = "kz") { if (lang !== "any" && playLang() !== lang) return; const k = dayKey(); S.log = S.log || {}; const d = (S.log[k] = S.log[k] || {}); d[f] = (d[f] || 0) + n; }
+
+/* ---------- язык недели ----------
+   Очки за неделю идут только за один язык: казахский или английский. Так нельзя собрать очки за оба сразу.
+   S.play[неделя] = { l: "kz" | "en", t: когда выбрано }. Если на неделе выбора нет, действует язык прошлой недели.
+   Пока на неделе нет ни одного очка, язык можно сменить. Явный выбор или первые очки закрепляют его до понедельника 05:00.
+   Дуэли, тренажёры, истории и диалоги относятся к казахскому. */
+const PLAY_LANGS = { kz: "Қазақша", en: "English" };
+const LANG_SHORT = { kz: "Қаз", en: "Eng" };
+const LANG_OF = { kz: "казахский", en: "английский" };
+function playLang(p = S, wk = weekKey()) {
+  const pl = (p && p.play) || {}, ok = (k) => pl[k] && PLAY_LANGS[pl[k].l];
+  if (ok(wk)) return pl[wk].l;
+  const prev = Object.keys(pl).filter((k) => k < wk && ok(k)).sort().pop();
+  return prev ? pl[prev].l : "kz";
+}
+const langLocked = (wk = weekKey()) => !!(S.play && S.play[wk]) || weekXP(S.days, wk) > 0;
+function lockLang() { const wk = weekKey(); S.play = S.play || {}; if (!S.play[wk]) S.play[wk] = { l: playLang(), t: Date.now() }; }
+function setPlayLang(l) {
+  if (!PLAY_LANGS[l] || langLocked()) return false;
+  S.play = S.play || {}; S.play[weekKey()] = { l, t: Date.now() }; save(); push(); return true;
+}
+// карточка выбора на главной и в английском
+function langCard() {
+  const l = playLang(), till = fmtDay(addDays(parseDay(weekKey()), 7));
+  if (langLocked()) return `<div class="card row langc"><div class="langic">${LANG_SHORT[l]}</div><div class="grow"><b>Неделя за ${LANG_OF[l]}</b><div class="small muted">Очки идут только за ${LANG_OF[l]}. Сменить язык можно с ${till}, 05:00.</div></div></div>`;
+  return `<div class="card langc open"><b>За какой язык играешь на этой неделе?</b>
+    <div class="small muted" style="margin:4px 0 10px">Очки недели идут только за один язык. Выбор закрепится до ${till}, 05:00. Сейчас: ${PLAY_LANGS[l]}${l === "kz" ? " (по умолчанию)" : ""}.</div>
+    <div class="g2"><button class="btn ${l === "kz" ? "" : "ghost"}" data-lang="kz">Қазақша</button><button class="btn ${l === "en" ? "" : "ghost"}" data-lang="en">English</button></div></div>`;
+}
+// пометка там, где очков на этой неделе нет
+const noPtsNote = (lang) => (playLang() !== lang ? `<div class="card small muted" style="margin:10px 0">Эта неделя за ${LANG_OF[playLang()]}: здесь очков нет, но заниматься можно.</div>` : "");
 
 /* ================== пароль профиля (5 цифр) ================== */
 // Храним не сам пароль, а «отпечаток» (PBKDF2 со случайной солью): по нему пароль не узнать.
@@ -574,12 +614,12 @@ async function rpc(fn, body) { // вызов функции в Supabase (для 
   return data;
 }
 
-function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss), pin: S.pin || null, en: S.en || {}, ...(typeof duelPrune === "function" ? { duels: duelPrune(S.duels), duelRes: duelPrune(S.duelRes) } : {}) }, updated_at: new Date().toISOString() }; }
+function toRow() { return { id: S.id, name: S.name, emoji: S.emoji || "", data: { learned: Object.keys(S.learned), days: S.days, srs: S.srs, stories: S.stories || {}, log: S.log || {}, claimed: S.claimed || {}, rv: todayOnly(S.rv), miss: todayOnly(S.miss), pin: S.pin || null, en: S.en || {}, play: S.play || {}, ...(typeof duelPrune === "function" ? { duels: duelPrune(S.duels), duelRes: duelPrune(S.duelRes) } : {}) }, updated_at: new Date().toISOString() }; }
 function fromRow(r) {
   const d = r.data || {};
   const learned = {}; (Array.isArray(d.learned) ? d.learned : []).forEach((k) => (learned[k] = 1));
   const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), pin: d.pin && typeof d.pin === "object" ? d.pin : null, duels: obj(d.duels), duelRes: obj(d.duelRes), en: obj(d.en), updated_at: r.updated_at };
+  return { id: r.id, name: r.name || "Без имени", emoji: r.emoji || "", learned, days: obj(d.days), srs: obj(d.srs), stories: obj(d.stories), log: obj(d.log), claimed: obj(d.claimed), rv: obj(d.rv), miss: obj(d.miss), pin: d.pin && typeof d.pin === "object" ? d.pin : null, duels: obj(d.duels), duelRes: obj(d.duelRes), en: obj(d.en), play: obj(d.play), updated_at: r.updated_at };
 }
 function mergeInto(local, remote) { // если один человек играет с двух телефонов
   for (const k of Object.keys(remote.learned)) if (!local.learned[k]) local.learned[k] = 1;
@@ -597,6 +637,9 @@ function mergeInto(local, remote) { // если один человек игра
   le.cfg = le.cfg || re.cfg || {};
   for (const [k, v] of Object.entries(re.c || {})) { const l = le.c[k]; if (Array.isArray(v) && v.length === 5 && (!l || v[3] > l[3] || (v[3] === l[3] && v[0] > l[0]))) le.c[k] = v; }
   for (const f of ["nd", "d"]) for (const [k, v] of Object.entries(re[f] || {})) if (typeof v === "number" && v > (le[f][k] || 0)) le[f][k] = v;
+  // язык недели: при расхождении между устройствами побеждает более ранний выбор
+  local.play = local.play || {};
+  for (const [k, v] of Object.entries(remote.play || {})) { const l = local.play[k]; if (v && PLAY_LANGS[v.l] && (!l || (v.t || 0) < (l.t || 0))) local.play[k] = { l: v.l, t: v.t || 0 }; }
   // дуэли: вызовы объединяем, результат берём самый продвинутый
   local.duels = Object.assign({}, remote.duels || {}, local.duels || {});
   local.duelRes = local.duelRes || {};
@@ -677,7 +720,7 @@ window.addEventListener("online", () => push());
 
 function allPlayers() { // сервер + я (свежие локальные данные)
   if (!S) return players;
-  const me = { id: S.id, name: S.name, emoji: S.emoji, learned: S.learned, days: S.days, me: true };
+  const me = { id: S.id, name: S.name, emoji: S.emoji, learned: S.learned, days: S.days, play: S.play || {}, me: true };
   return [me, ...players.filter((p) => p.id !== S.id)];
 }
 
@@ -851,6 +894,7 @@ function renderLearn() {
       <div class="chip"><b>${wk}</b><span>очков за неделю</span></div>
       <div class="chip"><b>${st}</b><span>${plural(st, "день", "дня", "дней")} подряд</span></div>
     </div>
+    ${langCard()}
     ${typeof duelIncoming === "function" && duelIncoming() ? `<button class="card row" data-tab2="duel" style="margin-top:12px;width:100%;text-align:left;border-color:var(--brand)"><div class="round-ic">${ic("swords")}</div><div class="grow"><b>Тебя вызвали на дуэль</b><div class="small muted">${duelIncoming() === 1 ? "Один вызов ждёт ответа" : `Вызовов: ${duelIncoming()}`} · нажми, чтобы сыграть</div></div></button>` : ""}
     ${list.length > 1 ? `<button class="card row marathon" data-tab2="rank" style="margin-top:12px;width:100%;text-align:left"><div class="round-ic" style="background:transparent;color:var(--gold)">${ic("flag")}</div><div class="grow"><b>Марафон недели</b><div class="small muted">Ты на ${myPlace} месте из ${list.length} · лидер: ${esc(list[0].p.name)} (${list[0].xp})</div></div><span>›</span></button>` : ""}
     <div style="margin-top:14px">
@@ -925,7 +969,7 @@ function dialogPick(i, btn) {
   const r = route, dlg = window.DIALOGS[r.id], o = r.opts[i], line = dlg.lines[r.pos];
   if (!o.ok) { r.wrong++; btn.classList.remove("bad"); void btn.offsetWidth; btn.classList.add("bad"); toast(line.hint || "Подумай ещё"); return; }
   r.shown.push({ who: "me", t: o.t }); r.pos++; r.opts = null;
-  if (r.pos >= dlg.lines.length && !S.claimed["dlg:" + r.id]) { S.claimed["dlg:" + r.id] = 1; r.bonus = PTS.dlg[r.wrong === 0 ? 0 : r.wrong <= 2 ? 1 : 2]; addXP(r.bonus); bump("d"); save(); push(); }
+  if (r.pos >= dlg.lines.length && !S.claimed["dlg:" + r.id]) { S.claimed["dlg:" + r.id] = 1; r.bonus = addXP(PTS.dlg[r.wrong === 0 ? 0 : r.wrong <= 2 ? 1 : 2]); bump("d"); save(); push(); }
   renderDialog(); setTimeout(() => route === r && dialogAdvance(dlg), 400);
 }
 
@@ -971,7 +1015,7 @@ function buildCheck() {
   r.state = got === r.target.join(" ") ? "ok" : "bad";
   const key = "bld:" + w.id, first = !S.claimed[key];
   S.claimed[key] = 1; // очки — только за первую попытку собрать эту фразу
-  if (r.state === "ok") { r.right++; if (first) { addXP(PTS.build); r.xp += PTS.build; } }
+  if (r.state === "ok") { r.right++; if (first) r.xp += addXP(PTS.build); }
   save();
   renderBuild();
 }
@@ -1210,7 +1254,7 @@ function finishFlash() {
     <div class="badge-ic">${ic("cards")}</div>
     <h1 class="center">Жарайсың!</h1>
     <p class="center muted">Помню: ${f.good} · Повторить ещё: ${f.again}${f.newly ? ` · Новых слов: ${f.newly}` : ""}</p>
-    <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${f.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
+    ${noPtsNote("kz")}<div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${f.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
     <button class="btn" data-act="m-cards">К карточкам</button><div style="height:10px"></div>
     <button class="btn ghost" data-tab2="learn">На главную</button>`;
   $nav.hidden = false;
@@ -1272,8 +1316,8 @@ function finishQuiz() {
   let bonus = 0;
   const u = q.unit && window.UNITS.find((x) => x.id === q.unit);
   // бонус за раздел — один раз, когда раздел впервые выучен целиком
-  if (!q.review && u && !q.unitWasDone && unitDone(u) === u.items.length) { bonus = PTS.unit + (q.mistakes === 0 ? PTS.unitClean : 0); addXP(bonus); bump("u"); q.xp += bonus; q.unitBonus = bonus; save(); }
-  else if (q.review && q.mistakes === 0 && (S.rv = S.rv || {})._bonus !== dayKey()) { S.rv._bonus = dayKey(); bonus = PTS.reviewClean; addXP(bonus); q.xp += bonus; save(); } // бонус за повторение без ошибок — раз в день
+  if (!q.review && u && !q.unitWasDone && unitDone(u) === u.items.length) { bonus = addXP(PTS.unit + (q.mistakes === 0 ? PTS.unitClean : 0)); bump("u"); q.xp += bonus; q.unitBonus = bonus; save(); }
+  else if (q.review && q.mistakes === 0 && (S.rv = S.rv || {})._bonus !== dayKey()) { S.rv._bonus = dayKey(); bonus = addXP(PTS.reviewClean); q.xp += bonus; save(); } // бонус за повторение без ошибок — раз в день
   push();
   route = { name: "result", q }; render();
 }
@@ -1286,9 +1330,9 @@ function renderResult() {
     <h1 class="center">${perfect ? "Керемет! Без ошибок!" : "Жарайсың! Готово!"}</h1>
     <p class="center muted">${q.newly ? `Засчитано новых слов: ${q.newly} · ` : ""}Ошибок: ${q.mistakes}${q.unitBonus ? ` · раздел выучен: +${q.unitBonus}` : ""}</p>
     ${q.missed ? `<div class="card small" style="margin-top:10px">${q.missed} ${plural(q.missed, "слово не засчитано", "слова не засчитаны", "слов не засчитано")} из-за ошибок. ${q.review ? "Они вернутся в карточки." : "Их можно будет засчитать завтра — повтори раздел."}</div>` : ""}
-    ${(todayLog().w || 0) > NEW_DAILY && q.newly ? `<div class="card small" style="margin-top:10px">Сегодня выучено больше ${NEW_DAILY} новых слов: слова засчитаны, но очки за новые слова на сегодня закончились. Завтра за повторение этих слов будут очки.</div>` : ""}
+    ${playLang() === "kz" && (todayLog().w || 0) > NEW_DAILY && q.newly ? `<div class="card small" style="margin-top:10px">Сегодня выучено больше ${NEW_DAILY} новых слов: слова засчитаны, но очки за новые слова на сегодня закончились. Завтра за повторение этих слов будут очки.</div>` : ""}
     ${q.later ? `<div class="card small" style="margin-top:10px">${q.later} ${plural(q.later, "слово", "слова", "слов")} сегодня уже были с ошибкой — засчитаем завтра.</div>` : ""}
-    <div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${q.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
+    ${noPtsNote("kz")}<div class="card center" style="margin:16px 0"><div class="muted small">Заработано</div><div style="font-size:40px;font-weight:800;color:var(--gold)">+${q.xp}</div><div class="small muted">За неделю: ${weekXP(S.days)} · всего слов: ${learnedCount()}</div></div>
     ${nextU ? `<button class="btn" data-unit="${nextU.id}">Дальше: ${esc(nextU.title)}</button><div style="height:10px"></div>` : ""}
     <button class="btn ghost" data-act="home">На главную</button>`;
 }
@@ -1313,7 +1357,7 @@ function rankHtml() {
     const val = (p) => rankMode === "week" ? weekXP(p.days) : learnedCount(p);
     const sorted = list.map((p) => ({ p, v: val(p) })).sort((a, b) => b.v - a.v);
     body = `<div class="card marathon" style="margin-top:4px"><div class="row"><div class="round-ic" style="background:transparent;color:var(--gold)">${ic("flag")}</div><div class="grow"><b>Неделя: ${wkFrom}</b><div class="small muted">${daysLeft ? `До финиша ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}` : "Сегодня финиш, последний рывок!"} (в понедельник в 05:00). Победа недели идёт в зачёт кубка месяца.</div></div></div></div>
-      ${sorted.map(({ p, v }, i) => row(p, `<div class="place ${v > 0 && i < 3 ? "p" + (i + 1) : ""}">${i + 1}</div>`, v, rankMode === "words" ? "слов" : "очков", [winsNow(p.id) ? `побед в этом месяце: ${winsNow(p.id)}` : "", streak(p.days) ? `серия: ${streak(p.days)}` : "", rankMode === "words" ? "" : `слов: ${learnedCount(p)}`])).join("")}`;
+      ${sorted.map(({ p, v }, i) => row(p, `<div class="place ${v > 0 && i < 3 ? "p" + (i + 1) : ""}">${i + 1}</div>`, v, rankMode === "words" ? "слов" : "очков", [rankMode === "week" ? `за ${LANG_OF[playLang(p, wk)]}` : "", winsNow(p.id) ? `побед в этом месяце: ${winsNow(p.id)}` : "", streak(p.days) ? `серия: ${streak(p.days)}` : "", rankMode === "words" ? "" : `слов: ${learnedCount(p)}`])).join("")}`;
   }
   const nextFinish = fmtDay(addDays(parseDay(wk), 6)), cupDay = fmtDay(addDays(parseDay(mWeeks[mWeeks.length - 1]), 6));
   const medals = (st) => st.filter((r) => r.award).map((r) => `<span class="aw aw-${r.award}">${ic(r.award === "cup" ? "trophy" : "medal")} ${esc(r.p.name)}</span>`).join("");
@@ -1328,7 +1372,7 @@ function rankHtml() {
     <p class="center"><button class="linkbtn" data-act="refresh">${ic("refresh")} Обновить</button></p>
     <h2>Зал славы</h2>
     ${aw.months.length ? `<div class="card">${aw.months.map((m) => `<div class="hof hofm"><span class="muted">${monthName(m.mk)}, ${monthRange(m.mk)}</span><div class="awl">${medals(m.st)}</div></div>`).join("")}</div><div style="height:10px"></div>` : ""}
-    <div class="card">${aw.weeks.length ? aw.weeks.slice(0, 12).map((w) => `<div class="hof"><span class="muted">${w.week < SEASON_START ? `${parseDay(SEASON_START).getDate()}–${addDays(parseDay(w.week), 6).getDate()} ${MONTHS[parseDay(SEASON_START).getMonth()]}` : weekLabel(w.week)}</span><span>${ic("flag")} ${esc(w.rank[0].p.name)} <span class="muted">${w.rank[0].xp}</span></span></div>`).join("") : `<div class="muted small">Первая неделя закончится ${nextFinish}, первый кубок месяца разыграем ${cupDay}.</div>`}</div>
+    <div class="card">${aw.weeks.length ? aw.weeks.slice(0, 12).map((w) => `<div class="hof"><span class="muted">${w.week < SEASON_START ? `${parseDay(SEASON_START).getDate()}–${addDays(parseDay(w.week), 6).getDate()} ${MONTHS[parseDay(SEASON_START).getMonth()]}` : weekLabel(w.week)}</span><span>${ic("flag")} ${esc(w.rank[0].p.name)} <span class="muted">${w.rank[0].xp} · ${LANG_SHORT[playLang(w.rank[0].p, w.week)]}</span></span></div>`).join("") : `<div class="muted small">Первая неделя закончится ${nextFinish}, первый кубок месяца разыграем ${cupDay}.</div>`}</div>
     <h2>Правила</h2>
     <div class="card small" style="display:grid;gap:6px">
       <div>Очки даются в основном за то, что ты <b>помнишь</b> слово, а не за то, что увидел его впервые.</div>
@@ -1336,6 +1380,8 @@ function rankHtml() {
       <div>Повторение по расписанию: <b>+${PTS.review}</b>. Слово возвращается через 1, 3, 7, 14, 30 дней, и очки дают, только когда пришёл его срок и ответ верный. До ${REVIEW_DAILY} слов в день.</div>
       <div>Ошибка в слове: сегодня за него очков не будет, и оно начнёт путь заново.</div>
       <div>Раздел выучен целиком: <b>+${PTS.unit}</b> один раз, без ошибок ещё <b>+${PTS.unitClean}</b>. Диалог: <b>+${PTS.dlg.join("/")}</b> по числу ошибок. История: <b>+${PTS.story}</b>.</div>
+      <div>Язык недели: очки идут только за один язык, казахский или английский. Пока на неделе нет очков, язык можно сменить на главной. Выбор или первые очки закрепляют его до понедельника 05:00. Дуэли, тренажёры, истории и диалоги относятся к казахскому.</div>
+      <div>Английский: в повторении и новых словах сначала выбираешь перевод из четырёх. Верно с первой попытки: новое слово <b>+${PTS.word}</b>, слово в свой срок <b>+${PTS.review}</b>, с теми же дневными лимитами. Заход, где ${10} новых слов угаданы с первой попытки: <b>+${PTS.unit}</b>, без ошибок ещё <b>+${PTS.unitClean}</b> (до 2 раз в день). Повторение без ошибок от 10 карточек: <b>+${PTS.reviewClean}</b> раз в день. «Уже знаю» очков не даёт.</div>
       <div>Неделя идёт с понедельника 05:00 до понедельника 05:00. Больше всех очков за неделю: победа недели.</div>
       <div>Месяц: недели, которые заканчиваются в этом месяце. У кого больше побед недели, тот получает кубок месяца. Следующие трое по очкам за месяц получают золото, серебро и бронзу. У обладателя кубка медали нет.</div>
       <div>Сезон начался ${fmtDay(parseDay(SEASON_START))}, очки за ноябрь не считаются. Выученные слова остаются.</div>
@@ -1393,7 +1439,7 @@ function chalHtml() {
         const mine = progressOf(S, ch, per), done = mine >= ch.goal, key = `${ch.id}@${per.key}`, got = S.claimed[key];
         const who = fam.map((p) => ({ p, ok: progressOf(p, ch, per) >= ch.goal }));
         return `<div class="card chal ${done ? "done" : ""}"><div class="row"><div class="round-ic" style="${done ? "background:var(--ok-soft);color:var(--ok)" : ""}">${ic(done ? "check" : ch.m === "days" || ch.m === "streak" ? "flame" : ch.m === "xp" ? "star" : ch.m === "r" ? "repeat" : "book")}</div>
-          <div class="grow"><b>${esc(ch.title)}</b><div class="small muted">${mine} из ${ch.goal} · награда +${REWARD[per.kind]}</div><div class="bar"><i style="width:${(mine / ch.goal) * 100}%"></i></div>
+          <div class="grow"><b>${esc(ch.m === "u" && playLang() === "en" ? `Пройди ${ch.goal} ${plural(ch.goal, "заход", "захода", "заходов")} по 10 новых слов` : ch.title)}</b><div class="small muted">${mine} из ${ch.goal} · награда +${REWARD[per.kind]}</div><div class="bar"><i style="width:${(mine / ch.goal) * 100}%"></i></div>
           ${fam.length > 1 ? `<div class="who">${who.map((x) => ava(x.p, "").replace('class="ava"', `class="ava ${x.ok ? "" : "dim"}" title="${esc(x.p.name)}"`)).join("")}</div>` : ""}</div></div>
           ${done && !got ? `<button class="btn" style="margin-top:10px" data-claim="${key}" data-reward="${REWARD[per.kind]}">Забрать +${REWARD[per.kind]}</button>` : got ? `<div class="small" style="margin-top:8px;color:var(--ok)">Награда получена</div>` : ""}</div>`;
       }).join("")}`;
@@ -1454,7 +1500,7 @@ function renderAdmin() {
 }
 
 function restoreProfile(p) {
-  S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) }, en: p.en || {}, duels: { ...(p.duels || {}) }, duelRes: { ...(p.duelRes || {}) }, pin: p.pin && p.pin.h ? p.pin : null }; store.set(S); ob.picking = false; ob.pickId = null; toast(`С возвращением, ${p.name}!`); render();
+  S = { id: p.id, name: p.name, emoji: p.emoji, learned: { ...p.learned }, days: { ...p.days }, srs: { ...p.srs }, stories: { ...(p.stories || {}) }, log: { ...(p.log || {}) }, claimed: { ...(p.claimed || {}) }, en: p.en || {}, play: { ...(p.play || {}) }, duels: { ...(p.duels || {}) }, duelRes: { ...(p.duelRes || {}) }, pin: p.pin && p.pin.h ? p.pin : null }; store.set(S); ob.picking = false; ob.pickId = null; toast(`С возвращением, ${p.name}!`); render();
 }
 
 /* ================== клики ================== */
@@ -1465,7 +1511,7 @@ document.addEventListener("click", async (e) => {
   if (d.pinreset) {
     const p = players.find((x) => x.id === d.pinreset); if (!p || !confirm(`Сбросить пароль для «${p.name}»? При следующем входе он придумает новый.`)) return;
     try {
-      const data = { learned: Object.keys(p.learned), days: p.days, srs: p.srs, stories: p.stories || {}, log: p.log || {}, claimed: p.claimed || {}, rv: {}, miss: {}, en: p.en || {}, duels: p.duels || {}, duelRes: p.duelRes || {}, pin: { reset: Date.now() } };
+      const data = { learned: Object.keys(p.learned), days: p.days, srs: p.srs, stories: p.stories || {}, log: p.log || {}, claimed: p.claimed || {}, rv: {}, miss: {}, en: p.en || {}, play: p.play || {}, duels: p.duels || {}, duelRes: p.duelRes || {}, pin: { reset: Date.now() } };
       const r = await fetch(API() + "?id=eq." + encodeURIComponent(p.id), { method: "PATCH", headers: headers({ Prefer: "return=minimal" }), body: JSON.stringify({ data }) });
       if (!r.ok) throw new Error(r.status);
       toast("Пароль сброшен");
@@ -1478,7 +1524,12 @@ document.addEventListener("click", async (e) => {
   if (d.say) return speak(BY_ID[d.say].kz);
   if (d.rank) { rankMode = d.rank; return render(); }
   if (d.ptab) { ptab = d.ptab; return render(); }
-  if (d.claim) { if (!S.claimed[d.claim]) { S.claimed[d.claim] = 1; addXP(+d.reward); save(); push(); toast(`Испытание выполнено! +${d.reward}`); } return render(); }
+  if (d.lang) {
+    const l = d.lang, till = fmtDay(addDays(parseDay(weekKey()), 7));
+    if (confirm(`Играть эту неделю за ${LANG_OF[l]}?\n\nОчки будут идти только за ${LANG_OF[l]}. Сменить язык можно будет с ${till}, 05:00.`) && setPlayLang(l)) toast(`Неделя за ${LANG_OF[l]}`);
+    return render();
+  }
+  if (d.claim) { if (!S.claimed[d.claim]) { S.claimed[d.claim] = 1; addXP(+d.reward, "any"); save(); push(); toast(`Испытание выполнено! +${d.reward}`); } return render(); }
   if (d.tab2) { if (d.tab2 === "rank" || d.tab2 === "duel") { tab = "me"; ptab = d.tab2; pull().then(() => !route && render()); } else tab = d.tab2; route = null; render(); return window.scrollTo(0, 0); }
   if (d.grade) return gradeFlash(d.grade === "1");
   if (d.fcheck !== undefined && route && route.check) { const o = route.check.opts[+d.fcheck]; if (!o.ok) toast("Не угадал(а) — слово вернётся в конце"); return flashResult(o.ok); }
@@ -1495,7 +1546,7 @@ document.addEventListener("click", async (e) => {
     route.answers[qi] = oi;
     const key = st.id + ":q" + qi;
     const first = !S.stories[key]; S.stories[key] = 1; // засчитывается только первая попытка
-    if (oi === q.answer && first) { addXP(PTS.storyQ); toast("Дұрыс! +" + PTS.storyQ); }
+    if (oi === q.answer && first) { const g = addXP(PTS.storyQ); toast(g ? "Дұрыс! +" + g : "Дұрыс!"); }
     else if (oi === q.answer) toast("Дұрыс!");
     else toast("Не совсем — правильный ответ подсвечен");
     save();
@@ -1569,7 +1620,7 @@ document.addEventListener("click", async (e) => {
     case "build-next": { route.i++; buildSetup(); renderBuild(); return window.scrollTo(0, 0); }
     case "story-done": {
       const st = window.STORIES.find((x) => x.id === route.id);
-      if (!S.stories[st.id]) { S.stories[st.id] = 1; addXP(PTS.story); bump("s"); save(); push(); toast(`Керемет! +${PTS.story} к марафону`); }
+      if (!S.stories[st.id]) { S.stories[st.id] = 1; const g = addXP(PTS.story); bump("s"); save(); push(); toast(g ? `Керемет! +${g} к марафону` : "Керемет! История прочитана"); }
       return history.back();
     }
     case "admin-login": {
