@@ -883,7 +883,7 @@ function renderLearn() {
     const state = d === t ? "done" : curUnit && curUnit.block === b.id ? "cur" : "";
     const steps = b.units.map((u) => { const ud = unitDone(u), ut = u.items.length, isCur = curUnit === u; ui++;
       return `<button class="card step ${ud === ut ? "ok" : ""} ${isCur ? "cur" : ""}" data-unit="${u.id}"><div class="ic">${i + 1}.${ui}</div><div class="grow">${isCur ? `<div class="here">Ты здесь</div>` : ""}<div class="row"><b class="grow">${esc(u.title)}</b>${ud === ut ? `<span class="badge">✓</span>` : `<span class="small muted">${ud}/${ut}</span>`}</div><div class="small muted">${esc(u.kz)}</div><div class="bar"><i style="width:${(ud / ut) * 100}%"></i></div></div></button>`; }).join("");
-    return `${i === 2 ? `<div class="sep">Тематические блоки — в любом порядке</div>` : ""}
+    return `${b.id === "home" ? `<div class="sep">Тематические блоки — в любом порядке</div>` : ""}
       <section class="blk ${state}"><div class="blkhead"><div class="blknum">${d === t ? ic("check") : i + 1}</div><div class="grow"><b>Блок ${i + 1} · ${esc(b.title)}</b> <span class="small muted">${d}/${t}</span><small>${esc(b.about)}</small></div></div><div class="steps">${steps}</div></section>`;
   }).join("");
   $app.innerHTML = `
@@ -926,7 +926,7 @@ function lessonSteps(u, cur) {
 const exHtml = (w) => w.ex.length ? `<div class="ex">${w.ex.map(([k, r]) => `<div><b>${esc(k)}</b><br><span class="muted">${esc(r)}</span></div>`).join("")}</div>` : "";
 
 /* ---------- диалог-сцена ---------- */
-const SCENE_ICON = { hello: "home", polite: "bus", meet: "users", ask: "building", shop: "bag", town: "car", food: "cup", numbers: "bag", questions: "phone", daily: "phone", emotions: "star", family: "users", time: "chat", trip: "plane", doctor: "pill" };
+const SCENE_ICON = { hello: "home", polite: "bus", meet: "users", ask: "building", shop: "bag", town: "car", food: "cup", numbers: "bag", questions: "phone", daily: "phone", emotions: "star", family: "users", time: "chat", trip: "plane", doctor: "pill", numbers2: "car", pronouns: "home", verbs2: "home", where: "route", when: "users", modal: "building", products: "bag", cooking: "cup", national: "home", cafe: "cup", character: "building", looks: "plane", feelings: "home", traditions: "star", months: "building", nature2: "car", hobby: "users", sport: "trophy" };
 const withName = (t) => t.replace(/%NAME%/g, (S && S.name ? S.name : "...").replace(/[{}\[\]]/g, ""));
 function startDialog(id) {
   const dlg = window.DIALOGS[id];
