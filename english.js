@@ -241,7 +241,7 @@ function startEn(mode) {
   let q;
   if (mode === "due") q = enDueIds(dk);
   else if (mode === "new") { const left = enPerDay(dk) - enNewToday(dk); q = enNewIds(dk, isFinite(left) && left > 0 ? left : EN_BATCH); }
-  else q = shuffle(enOwnKeys(dk).filter((k) => st.c[k][3] > 0).map((k) => +k.slice(dk.px.length))).slice(0, 50);
+  else q = shuffle(enOwnKeys(dk).filter((k) => st.c[k][3] > 0).map((k) => +k.slice(dk.px.length)));
   if (!q.length) return toast("Здесь пока пусто");
   go({ name: "enc", dk: dk.id, mode, q, i: 0, open: false, done: 0, again: 0 });
   enAutoSpeak();
