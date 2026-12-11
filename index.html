@@ -796,6 +796,8 @@ function speak(text) { if (!kkVoice) return; speechSynthesis.cancel(); const u =
 const sayBtn = (w) => kkVoice ? `<button class="say" data-say="${esc(w.id)}" aria-label="Послушать">${ic("volume")}</button>` : "";
 
 /* ================== навигация ================== */
+let swReload = false; // вышла новая версия, перезагрузимся на главном экране (см. внизу файла)
+const swMaybeReload = () => { if (swReload && !route && !document.hidden) { swReload = false; save(); location.reload(); } };
 let route = null; // null = вкладка, иначе {name:'unit'|'quiz'|'result', ...}
 function go(r) { route = r; history.pushState({ r: 1 }, ""); render(); window.scrollTo(0, 0); }
 function home() { route = null; render(); window.scrollTo(0, 0); }
@@ -804,6 +806,7 @@ $nav.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]")
 
 /* ================== экраны ================== */
 function render() {
+  if (swReload && !route && S) return swMaybeReload();
   if (!S) { $nav.hidden = true; return renderOnboarding(); }
   // у профиля ещё нет пароля — сначала просим его придумать
   if (ONLINE && PIN_OK && !(S.pin && S.pin.h)) { $nav.hidden = true; return renderSetPin(true); }
@@ -1644,7 +1647,18 @@ document.addEventListener("click", async (e) => {
 render();
 if (S) pull().then(() => { push(); if (!route) render(); });
 else if (ONLINE) pull();
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+// Обновления: телефон часто не перезапускает приложение, а разворачивает его из памяти.
+// Поэтому при каждом возврате в приложение спрашиваем, нет ли новой версии. Когда новая версия
+// установилась, перезагружаемся сами, но только на главных экранах, чтобы не сбить урок или тест.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { check(); swMaybeReload(); } });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadCtrl) { swReload = true; swMaybeReload(); } });
+}
 </script>
 </body>
 </html>
